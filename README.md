@@ -215,6 +215,8 @@ git tag v0.4.1
 git push origin main v0.4.1
 ```
 
+Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.
+
 GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
 
 Si armás los instaladores en un repositorio propio, cambiá el campo `repository` de `package.json` para que apunte a él: de ahí sale dónde busca la app las versiones nuevas (ver **Actualizar**). Esa búsqueda solo ve repositorios públicos.

@@ -2,12 +2,19 @@
 #   - A mano: pestaña "Actions" de GitHub > "Instaladores de escritorio" > "Run workflow".
 #     Los instaladores quedan para bajar al final de esa corrida.
 #   - Al subir una etiqueta de versión (por ejemplo v0.3.0) los arma y los publica en "Releases".
+#   - A mano y publicando: lo mismo que arriba, pero tildando "Publicar". GitHub crea la etiqueta
+#     (vX.Y.Z, con el número del package.json) y el Release. Sirve cuando no se pueden subir etiquetas.
 name: Instaladores de escritorio
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar en Releases (crea la etiqueta vX.Y.Z con la versión del package.json)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,12 +81,13 @@ jobs:
 
   publicar:
     name: Publicar en Releases
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.publicar && github.ref == 'refs/heads/main')
     needs: armar
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: instaladores
@@ -88,8 +96,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            etiqueta="$GITHUB_REF_NAME"
+          else
+            etiqueta="v$(node -p "require('./package.json').version")"
+          fi
           ls -l instaladores
-          gh release create "$GITHUB_REF_NAME" instaladores/* \
+          gh release create "$etiqueta" instaladores/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Colmena $GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "Colmena $etiqueta" \
             --notes "Instaladores de escritorio: el .dmg es para Mac (arm64 si tiene chip Apple, x64 si es Intel) y el .exe es para Windows."
