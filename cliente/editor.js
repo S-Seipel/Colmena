@@ -1,5 +1,5 @@
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap, drawSelection, placeholder } from '@codemirror/view';
+import { EditorState, RangeSetBuilder } from '@codemirror/state';
+import { Decoration, EditorView, ViewPlugin, keymap, drawSelection, placeholder } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown';
 import { syntaxHighlighting, HighlightStyle } from '@codemirror/language';
@@ -20,6 +20,26 @@ const resaltado = HighlightStyle.define([
   { tag: t.monospace, fontFamily: 'var(--mono)', fontSize: '0.9em' },
   { tag: [t.processingInstruction, t.contentSeparator, t.quote], color: 'var(--gris)' },
 ]);
+
+// El encabezado del principio (--- ... ---) se ve apagado y chico: Markdown lo toma por un título
+// y lo dibujaría enorme. Es el mismo encabezado que la vista previa oculta.
+const lineaDeEncabezado = Decoration.line({ class: 'cm-encabezado' });
+function marcarEncabezado(vista) {
+  const doc = vista.state.doc;
+  const constructor = new RangeSetBuilder();
+  if (doc.line(1).text === '---') {
+    for (let n = 2; n <= doc.lines; n++) {
+      if (doc.line(n).text !== '---') continue;
+      for (let i = 1; i <= n; i++) constructor.add(doc.line(i).from, doc.line(i).from, lineaDeEncabezado);
+      break;
+    }
+  }
+  return constructor.finish();
+}
+const encabezado = ViewPlugin.fromClass(class {
+  constructor(vista) { this.decoraciones = marcarEncabezado(vista); }
+  update(cambio) { if (cambio.docChanged) this.decoraciones = marcarEncabezado(cambio.view); }
+}, { decorations: (plugin) => plugin.decoraciones });
 
 /** Autocompleta el nombre de la nota después de escribir [[ */
 function completarEnlaces(sugerencias) {
@@ -60,6 +80,7 @@ export function crearEditor({ contenedor, texto, presencia, sugerencias, seguirE
         ]),
         markdownLanguage, // sin markdown(): evita cargar los analizadores de HTML, CSS y JS
         syntaxHighlighting(resaltado),
+        encabezado,
         drawSelection(),
         closeBrackets(),
         autocompletion({ override: [completarEnlaces(sugerencias)], icons: false }),

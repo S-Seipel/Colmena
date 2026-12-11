@@ -102,7 +102,8 @@ input:not([type='checkbox']) {
 #lateral input[type='search'] { background: #ffffff14; border-color: transparent; }
 #lateral input::placeholder { color: var(--lateral-gris); }
 .acciones { display: flex; gap: 0.4rem; }
-.acciones .principal { flex: 1; }
+.acciones .principal { flex: 1; padding-inline: 0.7rem; white-space: nowrap; }
+.acciones .texto { padding-inline: 0.35rem; }
 #plugins { display: flex; flex-wrap: wrap; gap: 0.15rem; font-size: 0.85rem; }
 #plugins:empty { display: none; }
 #arbol { flex: 1; overflow-y: auto; font-size: 0.95rem; }
@@ -186,6 +187,9 @@ body[data-modo='dividido'] #vista { border-left: 1px solid var(--linea); }
 .cm-editor .cm-tooltip { background: var(--fondo); border: 1px solid var(--linea); border-radius: 6px; }
 .cm-editor .cm-ySelectionInfo { font-family: inherit; font-size: 0.75rem; opacity: 1; border-radius: 3px 3px 3px 0; padding: 0 0.3rem; }
 
+/* El encabezado de una nota (tareas, etiquetas de Obsidian): apagado, para que no parezca un título */
+.cm-editor .cm-encabezado, .cm-editor .cm-encabezado * { font-family: var(--mono); font-size: 0.85rem !important; font-weight: 400 !important; color: var(--gris) !important; line-height: 1.5; }
+
 /* Vista previa */
 #vista { overflow-y: auto; padding: 1.5rem 1.2rem 4rem; }
 #vista > div { max-width: 40rem; margin: 0 auto; overflow-wrap: break-word; }
@@ -250,6 +254,39 @@ dialog.grande p { margin: 0; }
 #grafo .celda-nota:focus-visible { outline: none; }
 #grafo .celda-nota:focus-visible polygon { stroke: var(--tinta); }
 
+/* Tareas: la barra dentro de la nota y el tablero */
+#barra-tarea { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--linea); background: var(--suave); }
+#barra-tarea label { display: grid; gap: 0.1rem; font-size: 0.8rem; color: var(--gris); }
+#barra-tarea select, #barra-tarea input { width: auto; min-width: 9rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.95rem; color: var(--tinta); background: var(--fondo); border: 1px solid var(--linea); border-radius: 6px; }
+#barra-tarea .texto { margin-left: auto; }
+
+#dialogo-tablero header label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.9rem; color: var(--gris); }
+#tablero { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 1fr); gap: 0.8rem; padding: 0.8rem; overflow: auto; scroll-snap-type: x proximity; }
+.columna { display: flex; flex-direction: column; min-height: 0; background: var(--suave); border: 2px solid transparent; border-radius: 10px; scroll-snap-align: start; }
+.columna.sobre { border-color: var(--resalte); }
+.columna h3 { display: flex; justify-content: space-between; margin: 0; padding: 0.7rem 0.8rem 0.4rem; font-size: 0.95rem; }
+.columna .cuenta { color: var(--gris); font-weight: 400; }
+.nueva-tarea { padding: 0 0.6rem 0.5rem; }
+.nueva-tarea input { background: var(--fondo); }
+.tarjetas { flex: 1; min-height: 3rem; overflow-y: auto; display: grid; align-content: start; gap: 0.5rem; padding: 0 0.6rem 0.7rem; }
+.tarjeta { display: grid; gap: 0.25rem; padding: 0.55rem 0.7rem; background: var(--fondo); border: 1px solid var(--linea); border-radius: 8px; cursor: grab; box-shadow: 0 1px 2px #0002; }
+.tarjeta.arrastrando { opacity: 0.4; }
+.tarjeta .titulo { text-align: left; font-weight: 700; overflow-wrap: anywhere; }
+.tarjeta small { color: var(--gris); overflow-wrap: anywhere; }
+.pie-tarjeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--gris); }
+.pie-tarjeta .quien { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vence { margin-left: auto; }
+.vence.vencida { color: var(--error); font-weight: 700; }
+.mover { display: flex; }
+.mover .der { margin-left: auto; }
+.vacia { margin: 0.5rem 0; text-align: center; font-size: 0.9rem; color: var(--gris); }
+/* Con mouse, los botones de mover aparecen al pasar por la tarjeta; en el celular, siempre. */
+@media (hover: hover) {
+  .tarjeta { position: relative; }
+  .mover { position: absolute; top: 0.3rem; right: 0.3rem; gap: 0.1rem; background: var(--suave); border-radius: 6px; visibility: hidden; }
+  .tarjeta:hover .mover, .tarjeta:focus-within .mover { visibility: visible; }
+}
+
 #avisos { position: fixed; right: 1rem; bottom: 1rem; z-index: 30; display: grid; gap: 0.5rem; max-width: min(22rem, calc(100% - 2rem)); }
 #avisos p { margin: 0; padding: 0.6rem 0.9rem; border-radius: 8px; background: var(--tinta); color: var(--fondo); box-shadow: 0 4px 14px #0004; }
 .bloque-plugin { margin: 1em 0; }
@@ -272,6 +309,7 @@ dialog.grande p { margin: 0; }
   .historial { grid-template-columns: minmax(0, 1fr); grid-template-rows: 10rem minmax(0, 1fr); }
   #versiones { border-right: 0; border-bottom: 1px solid var(--linea); }
   #grafo-ayuda { display: none; }
+  #tablero { grid-auto-columns: calc(100% - 1.6rem); scroll-snap-type: x mandatory; }
   #modos [data-modo='dividido'] { display: none; }
   body[data-modo='dividido'] #paneles { grid-template-columns: minmax(0, 1fr); }
   body[data-modo='dividido'] #vista { display: none; }

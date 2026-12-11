@@ -6,6 +6,7 @@ Notas en Markdown para equipos, escritas entre todos al mismo tiempo. Como Obsid
 - Carpetas, `[[enlaces]]` con autocompletado, "notas que enlazan a esta" y vista de grafo
 - Imágenes y archivos: pegalos, arrastralos o usá "Adjuntar"
 - Historial de cada nota, para volver a una versión anterior
+- Tareas con estado, responsable y fecha, y un tablero por estado donde se arrastran
 - Casillas de tareas, búsqueda, papelera, modo claro y oscuro
 - Una cuenta por persona
 - Se instala como app y admite plugins
@@ -126,6 +127,32 @@ Detalles:
 
 Cerrá Colmena y la app, y copiá **el contenido** de tu carpeta `datos` a la carpeta de datos de la app (con la app cerrada). Al abrirla y elegir "Armar el espacio de mi equipo", están tus notas y tus cuentas.
 
+## Tareas y tablero
+
+Cualquier nota puede ser una tarea: abrila y tocá **Hacer tarea**. Arriba aparece una barra con **Estado** (Por hacer, En curso, Hecho), **Responsable** (la lista sale de las cuentas del equipo) y **Vence**. **Dejar de ser tarea** la deja como estaba.
+
+El botón **Tablero**, a la izquierda, junta todas las tareas en columnas por estado:
+
+- Arrastrá una tarjeta a otra columna para cambiarle el estado. En el celular y con teclado están los botones ‹ y › de cada tarjeta.
+- Escribí un título en **Añadir tarea…** de una columna para crear una (queda en la carpeta `Tareas/`).
+- **Solo mis tareas** muestra únicamente las asignadas a vos. Con eso prendido, las tareas nuevas quedan a tu nombre.
+- Dentro de cada columna van primero las que vencen antes. Las que ya pasaron de fecha y no están hechas dicen **Venció**.
+- Todos ven los cambios al instante, igual que en las notas.
+
+Una tarea es una nota común con un encabezado al principio, así que sigue siendo un `.md` con su historial, sus enlaces y su papelera, y Obsidian lo entiende:
+
+```
+---
+tipo: tarea
+estado: en curso
+responsable: Ana
+vence: 2026-12-20
+---
+# Preparar la demo
+```
+
+Podés escribirlo a mano. Los estados que reconoce son `por hacer`, `en curso` y `hecho` (y variantes como `hecha` o `en progreso`); la fecha va como `AAAA-MM-DD`. Si dos personas le cambian el estado a la vez, todos ven el mismo y el siguiente cambio lo ordena. Un encabezado que ya tenías (por ejemplo `tags:`) se conserva.
+
 ## Imágenes, adjuntos e historial
 
 - Los adjuntos pesan hasta 20 MB cada uno y 2 GB entre todos. Solo se ven con una cuenta. Las imágenes se muestran en la nota; el resto se descarga.
@@ -230,9 +257,9 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` y corré:
 
 ```
-git commit -am "Versión 0.4.1"
-git tag v0.4.1
-git push origin main v0.4.1
+git commit -am "Versión 0.4.2"
+git tag v0.4.2
+git push origin main v0.4.2
 ```
 
 Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.
@@ -324,7 +351,7 @@ En la carpeta `datos/`:
 ## Lo que todavía no tiene
 
 - Abrirse sin conexión desde cero
-- Instalarse sola las versiones nuevas de la app de escritorio: avisa y lleva a la descarga, pero se instala a mano encima de la vieja
+- Tareas con subtareas, etiquetas o fechas repetidas; una vista de lista o de calendario
 - Permisos por carpeta o por persona
 - Mostrar una nota dentro de otra (`![[nota]]`)
 

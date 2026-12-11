@@ -12,6 +12,7 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import { NOMBRE_DOC, notasDe, crearNota, listarNotas, renombrarNota, borrarNota, rutaLibre } from '../compartido/boveda.js';
 import { aHtml, tildarTarea } from '../cliente/vista.js';
 import { limpiarRuta } from '../compartido/rutas.js';
+import { leerTarea, ponerCampo, textoDeTarea } from '../compartido/tareas.js';
 import { abrirCuentas } from '../servidor/cuentas.js';
 import { agrupar, ipDe, crearIntentos, crearCupo } from '../servidor/limites.js';
 import { abrirHistorial } from '../servidor/historial.js';
@@ -557,6 +558,28 @@ test('historial y plugins por la red', { timeout: 30_000 }, async (t) => {
   assert.match(codigo.headers.get('content-type'), /javascript/);
   assert.equal((await llamar(puerto, '/plugins/notas.txt', { sesion })).status, 404);
   assert.equal((await llamar(puerto, '/plugins/..%2fsecreto.txt', { sesion })).status, 404);
+});
+
+test('el equipo se ve solo con sesión', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const { sesion } = await mundo.entrar('Ana');
+  assert.equal((await llamar(mundo.puerto, '/equipo')).status, 401);
+  assert.deepEqual((await (await llamar(mundo.puerto, '/equipo', { sesion })).json()).sort(), ['Ana', 'Beto']);
+  assert.equal((await llamar(mundo.puerto, '/equipo', { sesion, method: 'POST' })).status, 404);
+});
+
+test('una tarea que mueve otra persona llega a todos y queda en el .md', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const ana = await mundo.entrar('Ana');
+  const beto = await mundo.entrar('Beto');
+  const id = crearNota(ana.doc, 'Tareas/Demo', textoDeTarea('Demo', { responsable: 'Beto' }));
+  await hasta(() => listarNotas(beto.doc).some((n) => n.id === id), 'Beto no vio la tarea');
+
+  ponerCampo(textoDe(beto.doc, id), 'estado', 'en curso');
+  await hasta(() => leerTarea(textoDe(ana.doc, id).toString())?.estado === 'en curso', 'Ana no vio el cambio');
+  const archivo = path.join(mundo.datos, 'notas', 'Tareas', 'Demo.md');
+  await hasta(() => fs.existsSync(archivo) && /estado: en curso/.test(fs.readFileSync(archivo, 'utf8')), 'el .md no se actualizó');
+  assert.equal(fs.readFileSync(archivo, 'utf8'), '---\ntipo: tarea\nestado: en curso\nresponsable: Beto\n---\n# Demo\n\n');
 });
 
 test('al importar de Obsidian vienen también las imágenes', { timeout: 30_000 }, async (t) => {

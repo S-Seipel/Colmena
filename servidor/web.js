@@ -3,6 +3,7 @@
 //   POST /entrar            usuario y clave -> sesión
 //   POST /sesion, /salir    ponen y sacan la galleta que deja ver adjuntos y plugins
 //   POST /clave             cambiar la propia clave
+//   GET  /equipo            los nombres de las cuentas (para asignar tareas)
 //   POST /adjuntos          subir un archivo;  GET /adjuntos/<archivo>
 //   GET  /historial/<nota>  versiones;  GET .../<momento>;  POST guarda una ahora
 //   GET  /plugins           lista;  GET /plugins/<nombre>.js
@@ -192,6 +193,8 @@ export function crearWeb({ publico, id, cuentas, adjuntos, historial, carpetaPlu
         () => cuentas.cambiarClave(yo.usuario, actual, nueva));
     }
 
+    if (ruta === '/equipo' && lee) return responderJson(response, 200, cuentas.lista());
+
     if (ruta === '/adjuntos' && metodo === 'POST') {
       if (Number(request.headers['content-length']) > adjuntos.maximo) {
         throw new Rechazo(413, `El archivo pesa más de ${adjuntos.maximo / 1024 / 1024} MB.`);
@@ -255,7 +258,7 @@ export function crearWeb({ publico, id, cuentas, adjuntos, historial, carpetaPlu
       return responder(response, 400, TEXTO, 'Dirección inválida');
     }
 
-    if (/^\/(info|entrar|sesion|salir|clave|adjuntos|historial|plugins)(\/|$)/.test(ruta)) {
+    if (/^\/(info|entrar|sesion|salir|clave|equipo|adjuntos|historial|plugins)(\/|$)/.test(ruta)) {
       api(request, response, ruta, consulta).catch((error) => {
         const esperado = error instanceof Rechazo || error instanceof SyntaxError;
         if (!esperado && !request.destroyed) console.error(`${request.method} ${ruta}:`, error.message);

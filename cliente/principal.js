@@ -6,6 +6,7 @@ import {
   renombrarNota, resolverEnlace, notasQueEnlazan,
 } from '../compartido/boveda.js';
 import { nombreDe, carpetaDe, limpiarRuta } from '../compartido/rutas.js';
+import { ESTADOS, hacerTarea, leerTarea, ponerCampo, quitarTarea, tareasPorEstado, textoDeTarea } from '../compartido/tareas.js';
 import { crearEditor } from './editor.js';
 import { aHtml, tildarTarea } from './vista.js';
 import { $, elemento, avisar } from './ui.js';
@@ -13,6 +14,7 @@ import { pedir, usarSesion } from './api.js';
 import { adjuntar } from './adjuntos.js';
 import { mostrarHistorial } from './historial.js';
 import { mostrarGrafo, prepararGrafo } from './grafo.js';
+import { crearTablero } from './tablero.js';
 import { cargarPlugins } from './plugins.js';
 const COLORES = ['#c2410c', '#0f766e', '#6d28d9', '#be185d', '#1d4ed8', '#4d7c0f', '#a16207', '#475569'];
 
@@ -23,6 +25,8 @@ const bloques = new Map(); // lenguaje -> función de un plugin que lo dibuja
 let abierta = null; // id de la nota en pantalla
 let sinDisco = false; // el servidor avisó que no puede escribir
 let firmaArbol = '';
+let firmaBarra = ''; // lo último que se dibujó en la barra de la tarea
+let equipo = []; // nombres de las cuentas, para elegir responsable
 const cerradas = new Set(JSON.parse(leer('colmena-cerradas') ?? '[]'));
 
 // El almacenamiento del navegador puede estar bloqueado: la app anda igual.
@@ -176,6 +180,7 @@ function arrancar(nombre) {
   if (listo) avisar(listo);
   anotar('colmena-listo', null, 'sessionStorage');
   cargarPlugins(apiDePlugins(nombre));
+  cargarEquipo();
 }
 
 /** Lo que un plugin puede hacer. */
@@ -272,6 +277,7 @@ function abrir(id) {
 function refrescar() {
   pintarArbol();
   pintarNota();
+  pintarTablero();
 }
 
 function pintarNota() {
@@ -284,6 +290,7 @@ function pintarNota() {
   $('#adjuntar').hidden = !nota || borrada;
   $('#ver-historial').hidden = !nota;
   $('#aviso').hidden = !borrada;
+  pintarBarraTarea(nota, borrada);
   if (!nota) {
     document.title = 'Colmena';
     return;
@@ -312,6 +319,84 @@ function pintarNota() {
     );
   }
 }
+
+// --- Tareas ----------------------------------------------------------------
+
+async function cargarEquipo() {
+  try {
+    const nombres = await pedir('equipo');
+    if (Array.isArray(nombres)) {
+      equipo = nombres.filter((n) => typeof n === 'string');
+      firmaBarra = '';
+      refrescar();
+    }
+  } catch { /* sin la lista se usan los nombres que ya figuran en las tareas */ }
+}
+
+/** Los datos de la tarea (estado, responsable, fecha) arriba de la nota, si es una tarea. */
+function pintarBarraTarea(nota, borrada) {
+  const tarea = nota && !borrada ? leerTarea(nota.get('texto').toString()) : null;
+  $('#barra-tarea').hidden = !tarea;
+  $('#hacer-tarea').hidden = !nota || borrada || Boolean(tarea);
+  if (!tarea) {
+    firmaBarra = '';
+    return;
+  }
+  // Solo se toca lo dibujado si cambió algo: así no se cierra un menú abierto a cada tecla de otra persona.
+  const firma = JSON.stringify([abierta, tarea, equipo]);
+  if (firma === firmaBarra) return;
+  firmaBarra = firma;
+  const nombres = [...new Set([...equipo, ...(tarea.responsable ? [tarea.responsable] : [])])];
+  $('#tarea-estado').value = tarea.estado;
+  $('#tarea-responsable').replaceChildren(
+    elemento('option', { value: '', textContent: 'Sin responsable' }),
+    ...nombres.map((n) => elemento('option', { value: n, textContent: n })),
+  );
+  $('#tarea-responsable').value = tarea.responsable;
+  $('#tarea-vence').value = tarea.vence;
+}
+
+const textoAbierto = () => {
+  const nota = abierta ? notaDe(doc, abierta) : null;
+  return nota && !nota.get('borrada') ? nota.get('texto') : null;
+};
+
+function pintarTablero() {
+  if (!$('#dialogo-tablero').open) return;
+  const columnas = tareasPorEstado(doc);
+  if ($('#tablero-mias').checked) {
+    const yo = $('#mi-nombre').textContent.toLowerCase();
+    for (const [estado, lista] of columnas) columnas.set(estado, lista.filter((t) => t.responsable.toLowerCase() === yo));
+  }
+  tablero.pintar(columnas);
+}
+
+// El mismo color que le toca a esa persona entre quienes están conectados (salvo choques).
+function colorDeNombre(nombre) {
+  let suma = 0;
+  for (const letra of nombre.toLowerCase()) suma = (suma * 31 + letra.codePointAt(0)) >>> 0;
+  return COLORES[suma % COLORES.length];
+}
+
+const tablero = crearTablero({
+  contenedor: $('#tablero'),
+  celda,
+  colorDe: colorDeNombre,
+  abrir(id) {
+    $('#dialogo-tablero').close();
+    abrir(id);
+  },
+  mover(id, estado) {
+    const nota = notaDe(doc, id);
+    if (nota && !nota.get('borrada')) ponerCampo(nota.get('texto'), 'estado', estado);
+  },
+  crear(titulo, estado) {
+    const limpio = titulo.replace(/[\\/]+/g, '-').trim(); // sin barras: no se arman carpetas por error
+    // Con "solo mis tareas" prendido, la tarea nueva se asigna a quien la crea: si no, no la vería.
+    const responsable = $('#tablero-mias').checked ? $('#mi-nombre').textContent : '';
+    crearNota(doc, `Tareas/${limpio}`, textoDeTarea(limpio, { estado, responsable }));
+  },
+});
 
 function pintarContenido(html, ruta, nota) {
   const nuevo = elemento('template', { innerHTML: html }).content;
@@ -565,6 +650,35 @@ $('#ver-historial').onclick = () => {
     ytexto: nota.get('texto'),
     puedeRestaurar: !nota.get('borrada'),
   });
+};
+
+for (const e of ESTADOS) $('#tarea-estado').append(elemento('option', { value: e.id, textContent: e.nombre }));
+const cambiarCampo = (clave) => (evento) => {
+  const texto = textoAbierto();
+  if (texto) ponerCampo(texto, clave, evento.target.value);
+};
+$('#tarea-estado').onchange = cambiarCampo('estado');
+$('#tarea-responsable').onchange = cambiarCampo('responsable');
+$('#tarea-vence').onchange = cambiarCampo('vence');
+$('#hacer-tarea').onclick = () => {
+  const texto = textoAbierto();
+  if (texto) hacerTarea(texto);
+};
+$('#quitar-tarea').onclick = () => {
+  const texto = textoAbierto();
+  if (texto) quitarTarea(texto);
+};
+
+$('#ver-tablero').onclick = () => {
+  cerrarLateral();
+  $('#tablero-mias').checked = leer('colmena-tablero-mias') === '1';
+  $('#dialogo-tablero').showModal();
+  pintarTablero();
+  cargarEquipo();
+};
+$('#tablero-mias').onchange = (evento) => {
+  anotar('colmena-tablero-mias', evento.target.checked ? '1' : null);
+  pintarTablero();
 };
 
 prepararGrafo();

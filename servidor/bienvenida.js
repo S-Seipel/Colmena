@@ -13,6 +13,7 @@ Acá todo el equipo escribe sobre las mismas notas, al mismo tiempo.
 - Un enlace a una nota que no existe, como [[Reunión del lunes]], la crea al hacer clic.
 - Para meter una nota en una carpeta, poné una barra en el nombre: \`Ideas/App de turnos\`.
 - Los hexágonos de colores muestran quién está en cada nota.
+- Una nota puede ser una **tarea**: tocá **Hacer tarea** y elegí estado, responsable y fecha. El botón **Tablero**, a la izquierda, las junta por estado.
 
 ## Probalo
 

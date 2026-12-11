@@ -35,6 +35,7 @@
       <input id="buscar" type="search" placeholder="Buscar (Ctrl+K)" aria-label="Buscar en las notas">
       <div class="acciones">
         <button id="nueva" class="principal">Nota nueva</button>
+        <button id="ver-tablero" class="texto">Tablero</button>
         <button id="ver-grafo" class="texto">Grafo</button>
       </div>
       <div id="plugins" aria-label="Plugins"></div>
@@ -56,6 +57,7 @@
         <div id="presentes" aria-label="Quiénes están conectados"></div>
         <button id="adjuntar" class="texto" title="También podés pegar o arrastrar archivos">Adjuntar</button>
         <input id="elegir-archivo" type="file" multiple hidden>
+        <button id="hacer-tarea" class="texto" title="Le suma estado, responsable y fecha, y la muestra en el tablero" hidden>Hacer tarea</button>
         <button id="ver-historial" class="texto">Historial</button>
         <div id="modos" role="group" aria-label="Vista">
           <button data-modo="escribir">Escribir</button>
@@ -65,6 +67,12 @@
         <button id="borrar" class="texto">Borrar</button>
       </header>
       <div id="aviso" hidden><span></span><button class="texto"></button></div>
+      <div id="barra-tarea" role="group" aria-label="Datos de la tarea" hidden>
+        <label>Estado <select id="tarea-estado"></select></label>
+        <label>Responsable <select id="tarea-responsable"></select></label>
+        <label>Vence <input id="tarea-vence" type="date"></label>
+        <button id="quitar-tarea" class="texto" title="Saca estado, responsable y fecha. La nota queda como estaba">Dejar de ser tarea</button>
+      </div>
       <div id="paneles">
         <div id="editor"></div>
         <article id="vista">
@@ -118,6 +126,15 @@
       <p id="historial-estado" role="status"></p>
       <button id="restaurar-version" class="principal">Restaurar esta versión</button>
     </footer>
+  </dialog>
+
+  <dialog id="dialogo-tablero" class="grande">
+    <header>
+      <h2>Tablero</h2>
+      <label class="casilla"><input id="tablero-mias" type="checkbox"> Solo mis tareas</label>
+      <button class="texto" data-cerrar>Cerrar</button>
+    </header>
+    <div id="tablero"></div>
   </dialog>
 
   <dialog id="dialogo-grafo" class="grande">
