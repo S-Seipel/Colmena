@@ -17,4 +17,16 @@ contextBridge.exposeInMainWorld('escritorio', {
   abrirCarpeta: pedido('abrir-carpeta'),
   cambiarDeModo: pedido('cambiar-de-modo'),
   buscarActualizacion: pedido('buscar-actualizacion'),
+  actualizacion: {
+    estado: pedido('actualizacion-estado'),
+    buscar: pedido('actualizacion-buscar'),
+    actualizar: pedido('actualizacion-actualizar'),
+    descargaManual: pedido('actualizacion-descarga-manual'),
+    // Avisa cada vez que cambia el estado (buscando, bajando, listo...). Devuelve la función para dejar de escuchar.
+    alCambiar: (aviso) => {
+      const oyente = (_evento, estado) => aviso(estado);
+      ipcRenderer.on('actualizacion-cambio', oyente);
+      return () => ipcRenderer.removeListener('actualizacion-cambio', oyente);
+    },
+  },
 });

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actualizaciones</title>
+<link rel="stylesheet" href="pantallas.css">
+</head>
+<body>
+<main>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.500v-29Z" fill="#ed826a"/><path d="M32 19 43 25.500v13L32 45 21 38.500v-13Z" fill="#21121f"/></svg>
+  <h1>Actualizaciones</h1>
+  <p>Versión instalada: <strong id="version-actual"></strong></p>
+
+  <section class="estado" aria-live="polite">
+    <p class="estado-titulo" id="estado-titulo"></p>
+    <p id="estado-detalle"></p>
+    <progress id="progreso" max="100" hidden></progress>
+  </section>
+
+  <div class="acciones">
+    <button class="secundario" id="buscar" type="button">Buscar nuevas actualizaciones</button>
+    <button class="principal" id="actualizar" type="button" hidden>Actualizar</button>
+    <button class="texto" id="manual" type="button" hidden>Descargar a mano</button>
+  </div>
+  <p class="error" id="error" role="alert"></p>
+</main>
+<script src="actualizaciones.js"></script>
+</body>
+</html>

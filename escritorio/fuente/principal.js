@@ -2,12 +2,23 @@
 //   servidor: esta computadora lleva el servidor adentro y guarda las notas
 //   cliente:  se conecta al servidor de otra computadora
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { crearActualizador } from './actualizador.js';
 import { buscarActualizacion, esDescargaDe, repositorioDe } from './actualizaciones.js';
 import { abrirConfiguracion } from './configuracion.js';
 import { comprobarServidor, direccionesDeRed, normalizarDireccion } from './direcciones.js';
+import {
+  dejarGuionDeReemplazoMac,
+  descargar,
+  lanzarInstalador,
+  lanzarReemplazoMac,
+  prepararReemplazoMac,
+  rutaDeLaAppMac,
+  soporteDeInstalacion,
+} from './instalacion.js';
 import { crearServidorInterno } from './servidor.js';
 
 app.setName('Colmena');
@@ -24,6 +35,7 @@ let cuentas = null;
 let ventanaApp = null;
 let ventanaInicio = null;
 let ventanaPanel = null;
+let ventanaActualizaciones = null;
 let direccionApp = null;
 let cierreConfirmado = false;
 let cerrando = false;
@@ -118,6 +130,18 @@ function mostrarPanel() {
   ventanaPanel.on('closed', () => {
     ventanaPanel = null;
   });
+}
+
+function mostrarActualizaciones({ buscar = false } = {}) {
+  if (vivo(ventanaActualizaciones)) {
+    ventanaActualizaciones.focus();
+  } else {
+    ventanaActualizaciones = ventanaLocal({ archivo: 'actualizaciones.html', ancho: 560, alto: 560, titulo: 'Actualizaciones' });
+    ventanaActualizaciones.on('closed', () => {
+      ventanaActualizaciones = null;
+    });
+  }
+  if (buscar) actualizador.buscar();
 }
 
 function medidasGuardadas() {
@@ -299,7 +323,7 @@ async function cambiarDeModo() {
 
 // ---------------------------------------------------------------- actualizaciones
 
-// El repositorio sale del package.json de la app. Sin él no hay dónde buscar y la función se apaga sola.
+// El repositorio sale del package.json de la app. Sin él no hay dónde buscar y la función avisa que no puede.
 const REPOSITORIO = (() => {
   try {
     return repositorioDe(JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8')));
@@ -308,81 +332,142 @@ const REPOSITORIO = (() => {
   }
 })();
 
-// Estos valores solo se pueden cambiar en una copia sin empaquetar, para poder probar contra un GitHub falso.
+// Estos valores solo se pueden cambiar en una copia sin empaquetar, para probar contra un GitHub falso.
 const paraPruebas = (variable, normal) => (!app.isPackaged && process.env[variable]) || normal;
 
-let buscandoActualizacion = false;
+const PLATAFORMA = paraPruebas('COLMENA_PLATAFORMA_PRUEBA', process.platform);
+const CARPETA_ACTUALIZACION = path.join(app.getPath('temp'), 'colmena-actualizacion');
+const REGISTRO_ACTUALIZACION = path.join(app.getPath('userData'), 'actualizacion.log');
+const rutaAppMac = () => paraPruebas('COLMENA_APP_MAC_PRUEBA', null) ?? rutaDeLaAppMac(app.getPath('exe'));
+const aunqueNoEsteEmpaquetada = () => Boolean(paraPruebas('COLMENA_PLATAFORMA_PRUEBA', null));
+const arquitectura = () => (app.runningUnderARM64Translation ? 'arm64' : process.arch);
 
-function detalleDeInstalacion(modo) {
-  const instalar = MAC
-    ? 'Cerrá Colmena, abrí el archivo que se baja y arrastrá Colmena a Aplicaciones, reemplazando la anterior. Si el Mac muestra el aviso de seguridad, es el mismo de la primera vez: Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente.'
-    : process.platform === 'win32'
-      ? 'Cerrá Colmena y ejecutá el instalador que se baja. Si Windows muestra el aviso azul, tocá Más información › Ejecutar de todas formas.'
-      : 'Bajá la versión nueva e instalala encima de la anterior.';
-  const quienes =
-    modo === 'servidor'
-      ? 'Tus notas y cuentas no se tocan. Cuando la instales, tus compañeros reciben la versión nueva sin instalar nada; mientras Colmena esté cerrada se quedan sin conexión.'
-      : 'Esta app es solo la ventana: las notas las pone la computadora del equipo, así que podés seguir trabajando sin actualizar.';
-  return `${instalar}\n\n${quienes}`;
+/** En las pruebas, las descargas salen de un servidor falso en vez de github.com. */
+function direccionDeDescarga(url) {
+  const falso = paraPruebas('COLMENA_DESCARGAS_ACTUALIZACION', null);
+  return falso ? new URL(new URL(url).pathname, falso).href : url;
 }
 
-/** Busca una versión nueva. Con manual=false (la búsqueda automática) no molesta salvo que haya algo para avisar. */
-async function buscarActualizaciones({ manual }) {
-  if (buscandoActualizacion) return;
-  const padre = BrowserWindow.getFocusedWindow() ?? [ventanaApp, ventanaPanel, ventanaInicio].find(vivo);
-  if (!manual && !vivo(ventanaApp)) return;
-  const mostrar = (opciones) => dialog.showMessageBox(...(padre ? [padre] : []), { title: 'Colmena', ...opciones });
-  buscandoActualizacion = true;
-  try {
-    if (!REPOSITORIO) {
-      if (manual) await mostrar({ type: 'info', message: 'No sé dónde buscar versiones nuevas en esta copia de Colmena.', buttons: ['Aceptar'] });
-      return;
-    }
-    let resultado;
-    try {
-      resultado = await buscarActualizacion({
-        repo: REPOSITORIO,
-        versionActual: app.getVersion(),
-        plataforma: process.platform,
-        arquitectura: app.runningUnderARM64Translation ? 'arm64' : process.arch,
-        buscar: net.fetch.bind(net),
-        base: paraPruebas('COLMENA_API_ACTUALIZACIONES', 'https://api.github.com'),
-      });
-    } catch (error) {
-      if (manual) await mostrar({ type: 'warning', message: 'No pude buscar versiones nuevas.', detail: error.message, buttons: ['Aceptar'] });
-      return;
-    }
+const actualizador = crearActualizador({
+  versionActual: app.getVersion(),
+  buscarVersion: async () => {
+    if (!REPOSITORIO) throw new Error('No sé dónde buscar versiones nuevas en esta copia de Colmena.');
+    return buscarActualizacion({
+      repo: REPOSITORIO,
+      versionActual: app.getVersion(),
+      plataforma: PLATAFORMA,
+      arquitectura: arquitectura(),
+      buscar: net.fetch.bind(net),
+      base: paraPruebas('COLMENA_API_ACTUALIZACIONES', 'https://api.github.com'),
+    });
+  },
+  soporte: () =>
+    soporteDeInstalacion({
+      plataforma: PLATAFORMA,
+      empaquetada: app.isPackaged || aunqueNoEsteEmpaquetada(),
+      rutaApp: rutaAppMac(),
+    }),
+  bajar: (archivo, alProgresar) =>
+    descargar({
+      url: direccionDeDescarga(archivo.url),
+      destino: path.join(CARPETA_ACTUALIZACION, path.basename(archivo.nombre)),
+      tamano: archivo.tamano,
+      sha256: archivo.sha256,
+      buscar: net.fetch.bind(net),
+      alProgresar,
+    }),
+  preparar: async (ruta, version) => {
+    if (PLATAFORMA !== 'darwin') return { ruta };
+    const rutaApp = rutaAppMac();
+    const listo = await prepararReemplazoMac({ dmg: ruta, rutaApp, versionEsperada: version });
+    return { ...listo, rutaApp, guion: await dejarGuionDeReemplazoMac() };
+  },
+  instalar: (listo, version) => {
+    // Se anota antes de cerrar: al volver a abrir, la app compara y avisa si se actualizó o no.
+    config.cambiar({ actualizando: { desde: app.getVersion(), hacia: version } });
+    cierreConfirmado = true; // ya se confirmó al tocar Actualizar
+    app.once('quit', () => {
+      // Recién cuando Colmena ya se cerró: así el instalador no se la encuentra abierta.
+      if (PLATAFORMA === 'darwin') {
+        lanzarReemplazoMac({ ...listo, registro: REGISTRO_ACTUALIZACION });
+      } else {
+        const falso = paraPruebas('COLMENA_INSTALADOR_FALSO', null);
+        lanzarInstalador(listo.ruta, falso ? (ruta, argumentos, opciones) => spawn(falso, [ruta, ...argumentos], opciones) : undefined);
+      }
+    });
+    app.quit();
+  },
+  abrirManual: (url) => {
+    if (REPOSITORIO && esDescargaDe(url, REPOSITORIO)) shell.openExternal(url);
+  },
+});
 
-    if (resultado.estado === 'nueva') {
-      if (!manual && config.versionAvisada() === resultado.version) return; // ya se avisó de esta
-      config.cambiar({ versionAvisada: resultado.version });
-      const destino = resultado.descarga ?? resultado.pagina;
-      const { response } = await mostrar({
-        type: 'info',
-        message: `Hay una versión nueva de Colmena: ${resultado.version}`,
-        detail: `Tenés la ${app.getVersion()}.\n\n${detalleDeInstalacion(config.modo())}`,
-        buttons: ['Más tarde', resultado.descarga ? 'Descargar' : 'Abrir la página de descargas'],
-        defaultId: 1,
-        cancelId: 0,
-      });
-      if (response === 1 && esDescargaDe(destino, REPOSITORIO)) shell.openExternal(destino);
-    } else if (manual && resultado.estado === 'al-dia') {
-      await mostrar({ type: 'info', message: 'Tenés la última versión.', detail: `Colmena ${app.getVersion()}.`, buttons: ['Aceptar'] });
-    } else if (manual) {
-      await mostrar({ type: 'info', message: 'Todavía no hay versiones publicadas.', detail: 'Cuando salga una nueva, la podés buscar desde acá.', buttons: ['Aceptar'] });
-    }
-  } finally {
-    buscandoActualizacion = false;
-  }
+const estadoDeActualizacion = () => ({ ...actualizador.estado(), modo: config.modo(), plataforma: PLATAFORMA });
+
+/** Lo que cambia en el estado se le manda en el momento a la ventana de Actualizaciones, si está abierta. */
+actualizador.alCambiar(() => {
+  if (vivo(ventanaActualizaciones)) ventanaActualizaciones.webContents.send('actualizacion-cambio', estadoDeActualizacion());
+});
+
+/** Al tocar Actualizar: se pregunta una vez, porque Colmena se cierra y se vuelve a abrir. */
+async function confirmarActualizacion() {
+  const { version, manual } = actualizador.estado();
+  if (manual) return true; // solo abre la descarga en el navegador
+  const servidorPropio = config.modo() === 'servidor';
+  const { response } = await dialog.showMessageBox(vivo(ventanaActualizaciones) ? ventanaActualizaciones : undefined, {
+    type: 'question',
+    buttons: ['Cancelar', 'Actualizar'],
+    defaultId: 1,
+    cancelId: 0,
+    title: 'Actualizar Colmena',
+    message: `¿Actualizar a la versión ${version}?`,
+    detail: servidorPropio
+      ? 'Colmena se va a cerrar, instalar la versión nueva y abrirse sola. Tus compañeros se quedan sin conexión unos segundos. Tus notas y cuentas no se tocan.'
+      : 'Colmena se va a cerrar, instalar la versión nueva y abrirse sola.',
+  });
+  return response === 1;
 }
 
-/** Solo la computadora que hace de servidor busca sola: es la que tiene que instalar cada versión. */
+/** La búsqueda automática: solo la computadora que hace de servidor, que es la que tiene que instalar cada versión. */
+async function buscarSola() {
+  if (config.modo() !== 'servidor' || !config.avisarActualizaciones() || !vivo(ventanaApp)) return;
+  const resultado = await actualizador.buscar();
+  if (resultado.fase !== 'nueva' || config.versionAvisada() === resultado.version) return; // ya se avisó de esta
+  config.cambiar({ versionAvisada: resultado.version });
+  const { response } = await dialog.showMessageBox(vivo(ventanaApp) ? ventanaApp : undefined, {
+    type: 'info',
+    title: 'Colmena',
+    message: `Hay una versión nueva de Colmena: ${resultado.version}`,
+    detail: `Tenés la ${resultado.actual}. Podés actualizar ahora, o más tarde desde Ayuda › Buscar actualizaciones.`,
+    buttons: ['Más tarde', 'Ver la actualización'],
+    defaultId: 1,
+    cancelId: 0,
+  });
+  if (response === 1) mostrarActualizaciones();
+}
+
 function programarBusquedas() {
-  const revisar = () => {
-    if (config.modo() === 'servidor' && config.avisarActualizaciones()) buscarActualizaciones({ manual: false });
-  };
-  setTimeout(revisar, Number(paraPruebas('COLMENA_DEMORA_ACTUALIZACION', 20000))).unref();
-  setInterval(revisar, 12 * 60 * 60 * 1000).unref();
+  setTimeout(buscarSola, Number(paraPruebas('COLMENA_DEMORA_ACTUALIZACION', 20000))).unref();
+  setInterval(buscarSola, 12 * 60 * 60 * 1000).unref();
+}
+
+/** Al abrir: si la app se cerró para actualizarse, cuenta cómo salió. Y borra lo que quedó bajado. */
+function revisarActualizacionAnterior() {
+  fs.promises.rm(CARPETA_ACTUALIZACION, { recursive: true, force: true }).catch(() => {});
+  const pendiente = config.actualizando();
+  if (!pendiente) return;
+  config.cambiar({ actualizando: null });
+  const logrado = app.getVersion() === pendiente.hacia;
+  // Un momento después de abrir, para que el aviso aparezca sobre Colmena ya cargada.
+  setTimeout(() => dialog.showMessageBox(vivo(ventanaApp) ? ventanaApp : undefined, {
+    type: logrado ? 'info' : 'warning',
+    title: 'Colmena',
+    message: logrado ? `Colmena se actualizó a la versión ${pendiente.hacia}.` : `No se pudo completar la actualización a la versión ${pendiente.hacia}.`,
+    detail: logrado
+      ? ''
+      : `Seguís con la versión ${app.getVersion()}. Probá de nuevo desde Ayuda › Buscar actualizaciones, o bajá el instalador a mano.${PLATAFORMA === 'darwin' ? `\n\nEl detalle quedó en ${REGISTRO_ACTUALIZACION}` : ''}`,
+    buttons: ['Aceptar'],
+  }), 1500).unref();
 }
 
 // ---------------------------------------------------------------- lo que pueden pedir las pantallas propias
@@ -394,7 +479,7 @@ const sinPersonas = () => {
 const texto = (valor) => String(valor ?? '').slice(0, 100);
 
 function deConfianza(evento) {
-  const locales = [ventanaInicio, ventanaPanel].filter(vivo);
+  const locales = [ventanaInicio, ventanaPanel, ventanaActualizaciones].filter(vivo);
   return locales.some((v) => v.webContents.id === evento.sender.id) && evento.senderFrame === evento.sender.mainFrame;
 }
 
@@ -497,7 +582,21 @@ function prepararPedidos() {
   ofrecer('cambiar-de-modo', async () => cambiarDeModo());
 
   ofrecer('buscar-actualizacion', async () => {
-    await buscarActualizaciones({ manual: true });
+    mostrarActualizaciones({ buscar: true });
+    return {};
+  });
+
+  ofrecer('actualizacion-estado', async () => ({ actualizacion: estadoDeActualizacion() }));
+  ofrecer('actualizacion-buscar', async () => {
+    await actualizador.buscar();
+    return { actualizacion: estadoDeActualizacion() };
+  });
+  ofrecer('actualizacion-actualizar', async () => {
+    if (await confirmarActualizacion()) actualizador.actualizar(); // el avance llega por "actualizacion-cambio"
+    return { actualizacion: estadoDeActualizacion() };
+  });
+  ofrecer('actualizacion-descarga-manual', async () => {
+    actualizador.descargaManual();
     return {};
   });
 }
@@ -539,7 +638,7 @@ function armarMenu() {
       label: 'Ayuda',
       role: 'help',
       submenu: [
-        { label: 'Buscar actualizaciones…', click: () => buscarActualizaciones({ manual: true }) },
+        { label: 'Buscar actualizaciones…', click: () => mostrarActualizaciones({ buscar: true }) },
         {
           label: 'Avisar cuando haya una versión nueva',
           type: 'checkbox',
@@ -616,6 +715,7 @@ if (!app.requestSingleInstanceLock()) {
     prepararPedidos();
     armarMenu();
     await arrancar();
+    revisarActualizacionAnterior();
     programarBusquedas();
   }).catch((error) => {
     dialog.showErrorBox('Colmena no pudo iniciar', String(error?.stack || error).slice(0, 1500));

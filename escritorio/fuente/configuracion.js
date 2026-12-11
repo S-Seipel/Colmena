@@ -28,6 +28,11 @@ export function abrirConfiguracion(carpeta) {
     avisarActualizaciones: () => datos.avisarActualizaciones !== false,
     /** La última versión de la que ya se avisó, para no insistir. */
     versionAvisada: () => (typeof datos.versionAvisada === 'string' ? datos.versionAvisada : null),
+    /** Si la app se cerró para actualizarse: de qué versión a cuál. Al volver a abrir se comprueba y se borra. */
+    actualizando: () => {
+      const dato = datos.actualizando;
+      return dato && typeof dato.desde === 'string' && typeof dato.hacia === 'string' ? { desde: dato.desde, hacia: dato.hacia } : null;
+    },
     cambiar(cambios) {
       datos = { ...datos, ...cambios };
       guardar();

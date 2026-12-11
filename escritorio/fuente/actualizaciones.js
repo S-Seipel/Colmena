@@ -55,7 +55,8 @@ export function elegirInstalador(archivos, plataforma, arquitectura) {
 
 /**
  * Pregunta cuál es la última versión publicada. Devuelve uno de:
- *   { estado: 'nueva', version, pagina, descarga }   descarga puede ser null (se usa la página)
+ *   { estado: 'nueva', version, pagina, descarga, archivo }   descarga y archivo pueden ser null (se usa la página)
+ *       archivo = { nombre, url, tamano, sha256 }: el instalador de esta computadora, con lo necesario para verificarlo
  *   { estado: 'al-dia', version }
  *   { estado: 'sin-publicaciones' }
  * o tira un error en castellano que se le puede mostrar a la persona.
@@ -89,5 +90,9 @@ export async function buscarActualizacion({ repo, versionActual, plataforma, arq
   const pagina = esDescargaDe(datos.html_url, repo) ? datos.html_url : `https://github.com/${repo}/releases/latest`;
   const instalador = elegirInstalador(datos.assets, plataforma, arquitectura);
   const descarga = instalador && esDescargaDe(instalador.browser_download_url, repo) ? instalador.browser_download_url : null;
-  return { estado: 'nueva', version: publicada, pagina, descarga };
+  // GitHub calcula el sha256 de cada archivo publicado; con eso se comprueba lo que se baja.
+  const sha256 = /^sha256:([0-9a-f]{64})$/.exec(String(instalador?.digest ?? ''))?.[1] ?? null;
+  const tamano = Number.isInteger(instalador?.size) && instalador.size > 0 ? instalador.size : null;
+  const archivo = descarga ? { nombre: instalador.name, url: descarga, tamano, sha256 } : null;
+  return { estado: 'nueva', version: publicada, pagina, descarga, archivo };
 }

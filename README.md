@@ -94,13 +94,33 @@ Adentro está lo mismo que en la carpeta `datos` de siempre: `notas/` con un `.m
 
 ### Actualizar
 
-La computadora que hace de servidor es la que tiene que instalar cada versión nueva. Las demás cargan la interfaz desde ella, así que la ven actualizada al reabrir Colmena.
+**Ayuda › Buscar actualizaciones…** (o el botón de **Archivo › Equipo y conexión**) abre la ventana **Actualizaciones**, con dos botones:
 
-- Esa computadora busca sola una versión nueva al abrir y cada 12 horas, y avisa **una sola vez por versión**. Las computadoras en modo "Unirme" no buscan solas, pero pueden hacerlo a mano.
-- A mano: **Ayuda › Buscar actualizaciones…**, o el botón de **Archivo › Equipo y conexión**. Para que no busque sola: destildá **Ayuda › Avisar cuando haya una versión nueva**.
-- El aviso abre en el navegador la descarga del instalador que corresponde (`.dmg` para Mac con chip Apple o Intel, `.exe` para Windows). No instala nada por su cuenta: en Mac cerrá Colmena y arrastrala a Aplicaciones, reemplazando la anterior; en Windows ejecutá el instalador. Las notas y las cuentas no se tocan, porque viven en la carpeta de datos.
+- **Buscar nuevas actualizaciones** consulta si salió una versión más nueva.
+- **Actualizar** aparece cuando la hay. Colmena baja el instalador, comprueba que sea el que publicó GitHub, se cierra, se actualiza y se vuelve a abrir sola. Antes de empezar pregunta una vez. Las notas y las cuentas no se tocan, porque viven en la carpeta de datos.
+
+Cómo se instala cada una:
+
+| Sistema | Qué hace |
+| --- | --- |
+| Windows | Baja el instalador `.exe`, cierra Colmena y lo corre en silencio, y el instalador la vuelve a abrir. |
+| Mac | Baja el `.dmg`, copia la app nueva al lado de la instalada, comprueba que sea la versión esperada, cierra Colmena, cambia una por otra y la abre. Como la baja la propia app y no un navegador, no debería volver a pedir "Abrir igualmente". Si algo falla, queda la versión anterior; el detalle se anota en `actualizacion.log`, en la carpeta de datos de la app. |
+
+Si Colmena no puede reemplazarse sola, el botón pasa a decir **Descargar** y abre el instalador en el navegador, para instalarlo a mano. Pasa cuando:
+
+- la app está abierta desde la imagen de disco (arrastrala primero a Aplicaciones),
+- no tiene permiso para escribir en la carpeta donde está instalada,
+- GitHub no publicó el código de verificación (sha256) del archivo.
+
+Detalles:
+
+- La computadora que hace de servidor es la que tiene que instalar cada versión. Las demás cargan la interfaz desde ella, así que la ven actualizada al reabrir Colmena. Aun así, también pueden usar la ventana para actualizar su propia app.
+- La computadora servidor busca sola al abrir y cada 12 horas, y avisa **una sola vez por versión**. Las computadoras en modo "Unirme" no buscan solas, pero pueden hacerlo a mano. Para que no busque sola, destildá **Ayuda › Avisar cuando haya una versión nueva**.
+- Al servidor, actualizar le corta la conexión a los compañeros unos segundos; la ventana lo avisa antes de empezar.
+- Al abrirse de nuevo, Colmena cuenta cómo salió: "se actualizó a la versión X" o "no se pudo completar".
 - Busca en los Releases del repositorio que figura en `repository` de `package.json`, con un pedido a `api.github.com`. No manda notas ni datos del equipo; GitHub ve la dirección de internet de quien consulta, como en cualquier visita.
-- Solo funciona si el repositorio es público. Con uno privado el aviso dice que todavía no hay versiones publicadas.
+- Solo funciona si el repositorio es público. Con uno privado dice que todavía no hay versiones publicadas.
+- Las versiones no están firmadas: la primera instalación a mano sigue mostrando el aviso de Mac o de Windows (ver más arriba). Las hechas desde la ventana no deberían mostrarlo, porque el archivo no pasa por un navegador; si lo muestran, seguí los mismos pasos.
 
 ### Si ya usabas Colmena desde la carpeta
 

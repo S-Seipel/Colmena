@@ -11,10 +11,11 @@ import {
 
 const REPO = 'S-Seipel/Colmena';
 const descarga = (nombre, version = '0.5.0') => `https://github.com/${REPO}/releases/download/v${version}/${nombre}`;
+const SHA = 'a'.repeat(64);
 const archivos = (version = '0.5.0') =>
   ['Colmena-%-mac-arm64.dmg', 'Colmena-%-mac-x64.dmg', 'Colmena-%-win-x64.exe', 'latest.yml'].map((plantilla) => {
     const name = plantilla.replace('%', version);
-    return { name, browser_download_url: descarga(name, version) };
+    return { name, size: 123456, digest: `sha256:${SHA}`, browser_download_url: descarga(name, version) };
   });
 const publicacion = (extra = {}) => ({
   tag_name: 'v0.5.0',
@@ -86,6 +87,7 @@ test('si hay una versión más nueva, avisa y da la descarga correcta', async ()
     version: '0.5.0',
     pagina: `https://github.com/${REPO}/releases/tag/v0.5.0`,
     descarga: descarga('Colmena-0.5.0-mac-arm64.dmg'),
+    archivo: { nombre: 'Colmena-0.5.0-mac-arm64.dmg', url: descarga('Colmena-0.5.0-mac-arm64.dmg'), tamano: 123456, sha256: SHA },
   });
   const windows = await buscar({ plataforma: 'win32', arquitectura: 'x64', buscar: responder(publicacion()) });
   assert.equal(windows.descarga, descarga('Colmena-0.5.0-win-x64.exe'));
@@ -96,6 +98,17 @@ test('con la misma versión, o una más vieja publicada, está al día', async (
   assert.equal((await buscar({ versionActual: '0.6.0', buscar: responder(publicacion()) })).estado, 'al-dia');
 });
 
+test('el sha256 y el tamaño solo se aceptan si vienen en el formato esperado', async () => {
+  const raros = archivos().map((a) => ({ ...a, size: -5, digest: 'md5:1234' }));
+  const resultado = await buscar({ buscar: responder(publicacion({ assets: raros })) });
+  assert.equal(resultado.archivo.sha256, null);
+  assert.equal(resultado.archivo.tamano, null);
+  const sinDatos = archivos().map(({ name, browser_download_url }) => ({ name, browser_download_url }));
+  const otro = await buscar({ buscar: responder(publicacion({ assets: sinDatos })) });
+  assert.equal(otro.archivo.sha256, null);
+  assert.equal(otro.archivo.url, descarga('Colmena-0.5.0-mac-arm64.dmg'));
+});
+
 test('no confía en direcciones de descarga que no sean del repositorio', async () => {
   const ajena = publicacion({
     html_url: 'https://malo.test/colmena',
@@ -103,6 +116,7 @@ test('no confía en direcciones de descarga que no sean del repositorio', async 
   });
   const resultado = await buscar({ buscar: responder(ajena) });
   assert.equal(resultado.descarga, null);
+  assert.equal(resultado.archivo, null);
   assert.equal(resultado.pagina, `https://github.com/${REPO}/releases/latest`);
   // Sin instalador para esta computadora: queda la página de descargas.
   const sinArchivos = await buscar({ buscar: responder(publicacion({ assets: [] })) });
