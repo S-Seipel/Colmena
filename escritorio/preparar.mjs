@@ -44,6 +44,7 @@ fs.writeFileSync(
       version: paquete.version,
       description: paquete.description,
       author: 'Colmena',
+      repository: paquete.repository,
       license: 'MIT',
       type: 'module',
       main: 'principal.js',

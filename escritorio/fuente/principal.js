@@ -2,8 +2,10 @@
 //   servidor: esta computadora lleva el servidor adentro y guarda las notas
 //   cliente:  se conecta al servidor de otra computadora
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { buscarActualizacion, esDescargaDe, repositorioDe } from './actualizaciones.js';
 import { abrirConfiguracion } from './configuracion.js';
 import { comprobarServidor, direccionesDeRed, normalizarDireccion } from './direcciones.js';
 import { crearServidorInterno } from './servidor.js';
@@ -27,7 +29,7 @@ let cierreConfirmado = false;
 let cerrando = false;
 let mostrandoFalla = false;
 
-const fondo = () => (nativeTheme.shouldUseDarkColors ? '#181c26' : '#ffffff');
+const fondo = () => (nativeTheme.shouldUseDarkColors ? '#21121f' : '#f4f0e8');
 const vivo = (ventana) => Boolean(ventana) && !ventana.isDestroyed();
 
 // ---------------------------------------------------------------- seguridad de las ventanas
@@ -258,6 +260,7 @@ async function arrancar() {
       if (response === 0) return arrancar();
       if (response === 1) {
         config.olvidarModo();
+        armarMenu();
         return mostrarInicio();
       }
       cierreConfirmado = true;
@@ -287,10 +290,99 @@ async function cambiarDeModo() {
   cierreConfirmado = true;
   await servidor.parar();
   config.olvidarModo();
+  armarMenu();
   mostrarInicio();
   for (const ventana of [ventanaApp, ventanaPanel]) if (vivo(ventana)) ventana.close();
   cierreConfirmado = false;
   return {};
+}
+
+// ---------------------------------------------------------------- actualizaciones
+
+// El repositorio sale del package.json de la app. Sin él no hay dónde buscar y la función se apaga sola.
+const REPOSITORIO = (() => {
+  try {
+    return repositorioDe(JSON.parse(fs.readFileSync(path.join(RAIZ, 'package.json'), 'utf8')));
+  } catch {
+    return null;
+  }
+})();
+
+// Estos valores solo se pueden cambiar en una copia sin empaquetar, para poder probar contra un GitHub falso.
+const paraPruebas = (variable, normal) => (!app.isPackaged && process.env[variable]) || normal;
+
+let buscandoActualizacion = false;
+
+function detalleDeInstalacion(modo) {
+  const instalar = MAC
+    ? 'Cerrá Colmena, abrí el archivo que se baja y arrastrá Colmena a Aplicaciones, reemplazando la anterior. Si el Mac muestra el aviso de seguridad, es el mismo de la primera vez: Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente.'
+    : process.platform === 'win32'
+      ? 'Cerrá Colmena y ejecutá el instalador que se baja. Si Windows muestra el aviso azul, tocá Más información › Ejecutar de todas formas.'
+      : 'Bajá la versión nueva e instalala encima de la anterior.';
+  const quienes =
+    modo === 'servidor'
+      ? 'Tus notas y cuentas no se tocan. Cuando la instales, tus compañeros reciben la versión nueva sin instalar nada; mientras Colmena esté cerrada se quedan sin conexión.'
+      : 'Esta app es solo la ventana: las notas las pone la computadora del equipo, así que podés seguir trabajando sin actualizar.';
+  return `${instalar}\n\n${quienes}`;
+}
+
+/** Busca una versión nueva. Con manual=false (la búsqueda automática) no molesta salvo que haya algo para avisar. */
+async function buscarActualizaciones({ manual }) {
+  if (buscandoActualizacion) return;
+  const padre = BrowserWindow.getFocusedWindow() ?? [ventanaApp, ventanaPanel, ventanaInicio].find(vivo);
+  if (!manual && !vivo(ventanaApp)) return;
+  const mostrar = (opciones) => dialog.showMessageBox(...(padre ? [padre] : []), { title: 'Colmena', ...opciones });
+  buscandoActualizacion = true;
+  try {
+    if (!REPOSITORIO) {
+      if (manual) await mostrar({ type: 'info', message: 'No sé dónde buscar versiones nuevas en esta copia de Colmena.', buttons: ['Aceptar'] });
+      return;
+    }
+    let resultado;
+    try {
+      resultado = await buscarActualizacion({
+        repo: REPOSITORIO,
+        versionActual: app.getVersion(),
+        plataforma: process.platform,
+        arquitectura: app.runningUnderARM64Translation ? 'arm64' : process.arch,
+        buscar: net.fetch.bind(net),
+        base: paraPruebas('COLMENA_API_ACTUALIZACIONES', 'https://api.github.com'),
+      });
+    } catch (error) {
+      if (manual) await mostrar({ type: 'warning', message: 'No pude buscar versiones nuevas.', detail: error.message, buttons: ['Aceptar'] });
+      return;
+    }
+
+    if (resultado.estado === 'nueva') {
+      if (!manual && config.versionAvisada() === resultado.version) return; // ya se avisó de esta
+      config.cambiar({ versionAvisada: resultado.version });
+      const destino = resultado.descarga ?? resultado.pagina;
+      const { response } = await mostrar({
+        type: 'info',
+        message: `Hay una versión nueva de Colmena: ${resultado.version}`,
+        detail: `Tenés la ${app.getVersion()}.\n\n${detalleDeInstalacion(config.modo())}`,
+        buttons: ['Más tarde', resultado.descarga ? 'Descargar' : 'Abrir la página de descargas'],
+        defaultId: 1,
+        cancelId: 0,
+      });
+      if (response === 1 && esDescargaDe(destino, REPOSITORIO)) shell.openExternal(destino);
+    } else if (manual && resultado.estado === 'al-dia') {
+      await mostrar({ type: 'info', message: 'Tenés la última versión.', detail: `Colmena ${app.getVersion()}.`, buttons: ['Aceptar'] });
+    } else if (manual) {
+      await mostrar({ type: 'info', message: 'Todavía no hay versiones publicadas.', detail: 'Cuando salga una nueva, la podés buscar desde acá.', buttons: ['Aceptar'] });
+    }
+  } finally {
+    buscandoActualizacion = false;
+  }
+}
+
+/** Solo la computadora que hace de servidor busca sola: es la que tiene que instalar cada versión. */
+function programarBusquedas() {
+  const revisar = () => {
+    if (config.modo() === 'servidor' && config.avisarActualizaciones()) buscarActualizaciones({ manual: false });
+  };
+  setTimeout(revisar, Number(paraPruebas('COLMENA_DEMORA_ACTUALIZACION', 20000))).unref();
+  setInterval(revisar, 12 * 60 * 60 * 1000).unref();
 }
 
 // ---------------------------------------------------------------- lo que pueden pedir las pantallas propias
@@ -337,10 +429,12 @@ function prepararPedidos() {
 
   ofrecer('elegir-servidor', async () => {
     config.cambiar({ modo: 'servidor' });
+    armarMenu();
     try {
       await arrancarServidorPropio();
     } catch (error) {
       config.olvidarModo();
+      armarMenu();
       throw error;
     }
     return { hayCuentas: cuentas.lista().length > 0 };
@@ -361,6 +455,7 @@ function prepararPedidos() {
   ofrecer('conectar', async (escrito) => {
     const direccion = await comprobarServidor(normalizarDireccion(escrito), net.fetch.bind(net));
     config.cambiar({ modo: 'cliente', direccion });
+    armarMenu();
     abrirApp(direccion);
     return {};
   });
@@ -400,6 +495,11 @@ function prepararPedidos() {
   });
 
   ofrecer('cambiar-de-modo', async () => cambiarDeModo());
+
+  ofrecer('buscar-actualizacion', async () => {
+    await buscarActualizaciones({ manual: true });
+    return {};
+  });
 }
 
 // ---------------------------------------------------------------- menú
@@ -435,6 +535,20 @@ function armarMenu() {
       ],
     },
     { role: 'windowMenu' },
+    {
+      label: 'Ayuda',
+      role: 'help',
+      submenu: [
+        { label: 'Buscar actualizaciones…', click: () => buscarActualizaciones({ manual: true }) },
+        {
+          label: 'Avisar cuando haya una versión nueva',
+          type: 'checkbox',
+          checked: config.avisarActualizaciones(),
+          visible: !cliente(), // solo el servidor busca solo
+          click: (item) => config.cambiar({ avisarActualizaciones: item.checked }),
+        },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(plantilla));
 }
@@ -502,6 +616,7 @@ if (!app.requestSingleInstanceLock()) {
     prepararPedidos();
     armarMenu();
     await arrancar();
+    programarBusquedas();
   }).catch((error) => {
     dialog.showErrorBox('Colmena no pudo iniciar', String(error?.stack || error).slice(0, 1500));
     app.exit(1);

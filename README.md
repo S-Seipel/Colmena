@@ -92,6 +92,16 @@ Con **Archivo › Abrir carpeta de datos** se abre sola. Por si hace falta:
 
 Adentro está lo mismo que en la carpeta `datos` de siempre: `notas/` con un `.md` por nota, `adjuntos/`, `plugins/`, etc. Los respaldos se hacen igual que en cualquier servidor (copiando esa carpeta).
 
+### Actualizar
+
+La computadora que hace de servidor es la que tiene que instalar cada versión nueva. Las demás cargan la interfaz desde ella, así que la ven actualizada al reabrir Colmena.
+
+- Esa computadora busca sola una versión nueva al abrir y cada 12 horas, y avisa **una sola vez por versión**. Las computadoras en modo "Unirme" no buscan solas, pero pueden hacerlo a mano.
+- A mano: **Ayuda › Buscar actualizaciones…**, o el botón de **Archivo › Equipo y conexión**. Para que no busque sola: destildá **Ayuda › Avisar cuando haya una versión nueva**.
+- El aviso abre en el navegador la descarga del instalador que corresponde (`.dmg` para Mac con chip Apple o Intel, `.exe` para Windows). No instala nada por su cuenta: en Mac cerrá Colmena y arrastrala a Aplicaciones, reemplazando la anterior; en Windows ejecutá el instalador. Las notas y las cuentas no se tocan, porque viven en la carpeta de datos.
+- Busca en los Releases del repositorio que figura en `repository` de `package.json`, con un pedido a `api.github.com`. No manda notas ni datos del equipo; GitHub ve la dirección de internet de quien consulta, como en cualquier visita.
+- Solo funciona si el repositorio es público. Con uno privado el aviso dice que todavía no hay versiones publicadas.
+
 ### Si ya usabas Colmena desde la carpeta
 
 Cerrá Colmena y la app, y copiá **el contenido** de tu carpeta `datos` a la carpeta de datos de la app (con la app cerrada). Al abrirla y elegir "Armar el espacio de mi equipo", están tus notas y tus cuentas.
@@ -207,6 +217,8 @@ git push origin main v0.4.1
 
 GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
 
+Si armás los instaladores en un repositorio propio, cambiá el campo `repository` de `package.json` para que apunte a él: de ahí sale dónde busca la app las versiones nuevas (ver **Actualizar**). Esa búsqueda solo ve repositorios públicos.
+
 En repositorios privados, GitHub descuenta los minutos de Mac mucho más rápido que los de Linux, y el plan gratuito incluye una cantidad limitada por mes.
 
 ### Armarlos a mano
@@ -290,7 +302,7 @@ En la carpeta `datos/`:
 ## Lo que todavía no tiene
 
 - Abrirse sin conexión desde cero
-- Actualizarse sola la app de escritorio: se instala la versión nueva encima de la vieja
+- Instalarse sola las versiones nuevas de la app de escritorio: avisa y lleva a la descarga, pero se instala a mano encima de la vieja
 - Permisos por carpeta o por persona
 - Mostrar una nota dentro de otra (`![[nota]]`)
 
@@ -317,6 +329,8 @@ plugins-ejemplo/
 ```
 
 `npm test` corre las pruebas. `npm run build` arma la app en `publico/`.
+
+Los colores (Noche, Ciruela, Coral y Crema) están al principio de `cliente/estilos.css` para la app web, y de `escritorio/fuente/pantallas/pantallas.css` para las pantallas de la app de escritorio. Los íconos salen de `cliente/icono.svg`.
 
 ## Licencia
 

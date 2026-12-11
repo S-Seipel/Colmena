@@ -24,6 +24,10 @@ export function abrirConfiguracion(carpeta) {
     direccion: () => (typeof datos.direccion === 'string' ? datos.direccion : null),
     puerto: () => (Number.isInteger(datos.puerto) && datos.puerto > 1023 && datos.puerto < 65536 ? datos.puerto : 3000),
     ventana: () => (datos.ventana && typeof datos.ventana === 'object' ? datos.ventana : null),
+    /** Si la app busca sola versiones nuevas. Se puede apagar desde el menú Ayuda. */
+    avisarActualizaciones: () => datos.avisarActualizaciones !== false,
+    /** La última versión de la que ya se avisó, para no insistir. */
+    versionAvisada: () => (typeof datos.versionAvisada === 'string' ? datos.versionAvisada : null),
     cambiar(cambios) {
       datos = { ...datos, ...cambios };
       guardar();

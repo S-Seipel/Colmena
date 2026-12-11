@@ -77,5 +77,14 @@ $('abrir-carpeta').addEventListener('click', async () => {
   if (respuesta.error) $('error-personas').textContent = respuesta.error;
 });
 $('cambiar').addEventListener('click', () => window.escritorio.cambiarDeModo());
+$('buscar-actualizacion').addEventListener('click', async (evento) => {
+  const boton = evento.currentTarget;
+  boton.disabled = true;
+  try {
+    await window.escritorio.buscarActualizacion();
+  } finally {
+    boton.disabled = false;
+  }
+});
 
 dibujar();

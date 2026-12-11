@@ -16,4 +16,5 @@ contextBridge.exposeInMainWorld('escritorio', {
   copiar: pedido('copiar'),
   abrirCarpeta: pedido('abrir-carpeta'),
   cambiarDeModo: pedido('cambiar-de-modo'),
+  buscarActualizacion: pedido('buscar-actualizacion'),
 });

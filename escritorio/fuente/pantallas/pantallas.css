@@ -1,22 +1,25 @@
 :root {
   color-scheme: light dark;
-  --fondo: #ffffff;
-  --tinta: #1d2330;
-  --gris: #5e687a;
-  --linea: #e1e5ec;
-  --suave: #f3f5f8;
-  --miel: #f2a90f;
-  --oscuro: #232a3b;
-  --error: #b3261e;
+  /* Misma paleta que la app web: Noche, Ciruela, Coral y Crema. */
+  --fondo: #f4f0e8;
+  --tinta: #21121f;
+  --gris: #60555b;
+  --linea: #d6d1cc;
+  --suave: #e7e3dc;
+  --acento: #ed826a;
+  --resalte: #c4472f;
+  --noche: #21121f;
+  --error: #a8201a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #181c26;
-    --tinta: #e3e7ef;
-    --gris: #9aa4b8;
-    --linea: #2d3445;
-    --suave: #202635;
-    --error: #ff8a80;
+    --fondo: #21121f;
+    --tinta: #f4f0e8;
+    --gris: #b69aa4;
+    --linea: #422036;
+    --suave: #31192a;
+    --resalte: #ed826a;
+    --error: #ff8f8f;
   }
 }
 * { box-sizing: border-box; }
@@ -34,7 +37,7 @@ code { word-break: break-all; }
 
 .opciones { display: grid; gap: 0.8rem; margin: 1.6rem 0 1.2rem; }
 .opcion { display: block; width: 100%; text-align: left; padding: 1rem 1.1rem; border: 1px solid var(--linea); border-radius: 10px; background: var(--suave); color: var(--tinta); font: inherit; cursor: pointer; }
-.opcion:hover { border-color: var(--miel); }
+.opcion:hover { border-color: var(--resalte); }
 .opcion strong { display: block; font-size: 1.02rem; margin-bottom: 0.15rem; }
 .opcion span { color: var(--gris); font-size: 0.92rem; }
 
@@ -42,17 +45,17 @@ label { display: block; font-weight: 600; margin: 1.1rem 0 0.3rem; }
 input { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: inherit; font: inherit; }
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.6; }
-.principal { padding: 0.55rem 1.1rem; border: 0; border-radius: 6px; background: var(--miel); color: var(--oscuro); font-weight: 700; }
+.principal { padding: 0.55rem 1.1rem; border: 0; border-radius: 6px; background: var(--acento); color: var(--noche); font-weight: 700; }
 .secundario { padding: 0.45rem 0.9rem; border: 1px solid var(--linea); border-radius: 6px; background: none; color: var(--tinta); }
-.secundario:hover { border-color: var(--miel); }
+.secundario:hover { border-color: var(--resalte); }
 .texto { padding: 0.4rem 0.2rem; border: 0; background: none; color: var(--gris); text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--miel); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--resalte); outline-offset: 2px; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 1rem; }
 .error { color: var(--error); min-height: 1.4em; margin: 0.6rem 0 0; }
 .listo { color: var(--gris); min-height: 1.4em; margin: 0.4rem 0 0; }
 
 .clave { font-size: 1.3rem; padding: 0.7rem 0.9rem; margin: 0.6rem 0 1rem; background: var(--suave); border: 1px solid var(--linea); border-radius: 8px; word-break: break-all; user-select: all; color: var(--tinta); }
-.aviso { border-left: 3px solid var(--miel); padding: 0.55rem 0.85rem; background: var(--suave); border-radius: 0 6px 6px 0; margin: 0.9rem 0; color: var(--tinta); }
+.aviso { border-left: 3px solid var(--resalte); padding: 0.55rem 0.85rem; background: var(--suave); border-radius: 0 6px 6px 0; margin: 0.9rem 0; color: var(--tinta); }
 .aviso p { color: var(--tinta); margin: 0.3rem 0; }
 
 .lista { list-style: none; margin: 0.4rem 0 0; padding: 0; }

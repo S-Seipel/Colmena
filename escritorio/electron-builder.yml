@@ -8,6 +8,9 @@ directories:
   buildResources: build
   output: instaladores
 asar: false
+# Los instaladores los sube el workflow de GitHub; la app solo avisa de versiones nuevas (fuente/actualizaciones.js),
+# no lleva el actualizador de electron-builder. Sin esto, tomaría el repositorio del package.json y agregaría app-update.yml.
+publish: null
 files:
   - "**/*"
   - "!package-lock.json"

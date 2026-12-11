@@ -4,6 +4,10 @@
   "description": "Notas en Markdown para equipos, en tiempo real. Autoalojado y de código abierto.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/S-Seipel/Colmena.git"
+  },
   "engines": {
     "node": ">=22"
   },
