@@ -1,0 +1,323 @@
+# Colmena
+
+Notas en Markdown para equipos, escritas entre todos al mismo tiempo. Como Obsidian, pero multiplayer, liviana y alojada por ustedes. Código abierto (MIT).
+
+- Edición simultánea con los cursores de los demás
+- Carpetas, `[[enlaces]]` con autocompletado, "notas que enlazan a esta" y vista de grafo
+- Imágenes y archivos: pegalos, arrastralos o usá "Adjuntar"
+- Historial de cada nota, para volver a una versión anterior
+- Casillas de tareas, búsqueda, papelera, modo claro y oscuro
+- Una cuenta por persona
+- Se instala como app y admite plugins
+- App de escritorio para Mac y Windows, con el servidor adentro: no hace falta instalar Node
+- Si se corta la conexión con la app abierta, seguís escribiendo y después se sincroniza
+- Las notas quedan además como archivos `.md` comunes
+
+## Probarla en tu computadora
+
+Hace falta [Node.js](https://nodejs.org) 22 o más nuevo, solo en la computadora que hace de servidor.
+
+| Sistema | Cómo |
+| --- | --- |
+| Windows | Doble clic en `iniciar.bat` |
+| Mac / Linux | `sh iniciar.sh` en una terminal |
+| Cualquiera | `npm install` y después `npm start` |
+
+La primera vez te pregunta tu nombre, crea tu cuenta y muestra tu clave. En la misma red, tus compañeros entran con la dirección que aparece en "Desde tu misma red", cada uno con su cuenta.
+
+## Cuentas
+
+```
+npm run usuario -- agregar Sofi    crea la cuenta y muestra la clave
+npm run usuario -- clave Sofi      le da una clave nueva
+npm run usuario -- quitar Sofi     le saca el acceso en el momento
+npm run usuario -- lista
+```
+
+En el servidor es igual, con `sudo sh desplegar/usuario.sh` en lugar de `npm run usuario --`.
+
+Cada uno puede elegir su clave con el botón **Clave**, abajo a la izquierda (10 caracteres o más). Al cambiarla se cierran sus sesiones en otros equipos.
+
+## Instalarla como app
+
+Con la dirección `https://` (o `localhost`):
+
+| Dónde | Cómo |
+| --- | --- |
+| Chrome o Edge | El ícono de instalar en la barra de direcciones |
+| Mac con Safari | Archivo → Agregar al Dock |
+| iPhone o iPad | Compartir → Agregar a inicio |
+| Android | Menú del navegador → Instalar app |
+
+Queda con su ícono y ventana propia. Para abrirla sigue haciendo falta conexión.
+
+## App de escritorio (Mac y Windows)
+
+Es un instalador común: `.dmg` en Mac y `.exe` en Windows. Trae todo adentro, así que no hace falta instalar Node.js. Cómo conseguirlo: ver "Armar los instaladores" más abajo.
+
+La primera vez, elegís un modo:
+
+- **Armar el espacio de mi equipo.** Esa computadora lleva el servidor adentro y guarda las notas. Creás tu cuenta y listo. En **Archivo › Equipo y conexión** ves la dirección para tus compañeros y sumás personas.
+- **Unirme al espacio de mi equipo.** Te conectás al servidor de otra computadora con su dirección, por ejemplo `192.168.1.23:3000`, y entrás con tu cuenta.
+
+Tienen que estar en la misma red (la misma wifi), y la computadora que hace de servidor tiene que estar prendida con Colmena abierta. Si alguien la cierra ahí, los demás se quedan sin conexión: la app avisa antes de cerrarse. Para algo que ande siempre, usá un servidor en un VPS (más abajo) y que todos se conecten a su dirección con el modo "Unirme".
+
+Si Windows o macOS preguntan si Colmena puede usar la red o aceptar conexiones, decí que sí (en Windows, "Redes privadas").
+
+### Instalarla
+
+| Sistema | Qué bajar | Cómo |
+| --- | --- | --- |
+| Windows | `Colmena-…-win-x64.exe` | Doble clic y seguí los pasos |
+| Mac con chip Apple (M1, M2, M3, M4…) | `Colmena-…-mac-arm64.dmg` | Abrilo y arrastrá Colmena a Aplicaciones |
+| Mac con Intel | `Colmena-…-mac-x64.dmg` | Igual |
+
+Para saber qué Mac tenés: menú Apple › Acerca de esta Mac.
+
+### El aviso de seguridad
+
+Los instaladores no están firmados con un certificado de Apple ni de Microsoft (cuestan dinero cada año), así que el sistema avisa la primera vez. Se abre igual:
+
+- **Windows:** "Windows protegió tu PC" › **Más información** › **Ejecutar de todas formas**.
+- **Mac:** al abrirla dice que no puede verificar la app. Andá a **Ajustes del Sistema › Privacidad y seguridad**, bajá hasta el aviso de Colmena y tocá **Abrir igualmente**. En versiones más viejas de macOS alcanza con clic derecho sobre la app › **Abrir**. Si nada de eso funciona, en la Terminal: `xattr -cr /Applications/Colmena.app`.
+
+### Dónde guarda las notas
+
+Con **Archivo › Abrir carpeta de datos** se abre sola. Por si hace falta:
+
+| Sistema | Carpeta |
+| --- | --- |
+| Windows | `%APPDATA%\Colmena\datos` |
+| Mac | `~/Library/Application Support/Colmena/datos` |
+
+Adentro está lo mismo que en la carpeta `datos` de siempre: `notas/` con un `.md` por nota, `adjuntos/`, `plugins/`, etc. Los respaldos se hacen igual que en cualquier servidor (copiando esa carpeta).
+
+### Si ya usabas Colmena desde la carpeta
+
+Cerrá Colmena y la app, y copiá **el contenido** de tu carpeta `datos` a la carpeta de datos de la app (con la app cerrada). Al abrirla y elegir "Armar el espacio de mi equipo", están tus notas y tus cuentas.
+
+## Imágenes, adjuntos e historial
+
+- Los adjuntos pesan hasta 20 MB cada uno y 2 GB entre todos. Solo se ven con una cuenta. Las imágenes se muestran en la nota; el resto se descarga.
+- Quitar el enlace de una nota no borra el archivo del servidor.
+- **Historial** guarda cómo estaba la nota antes de cambiarla: como mucho una versión cada 5 minutos, y siempre antes de un borrado grande. Se conservan las 60 más nuevas y después una por día, hasta 200.
+
+## Plugins
+
+Un plugin es un archivo `.js` en `datos/plugins/`. En `plugins-ejemplo/` hay tres. Para usar uno, copialo y recargá la página:
+
+```
+mkdir -p datos/plugins && cp plugins-ejemplo/fecha.js datos/plugins/
+```
+
+En el servidor: `sudo cp plugins-ejemplo/fecha.js datos/plugins/` dentro de `/opt/colmena`.
+
+> **Un plugin puede leer y cambiar todo, con la cuenta de cada persona que abre Colmena.** Instalá solo código que hayas leído o en el que confíes.
+
+El archivo exporta por defecto una función que recibe `colmena`:
+
+```js
+export default function (colmena) {
+  colmena.boton('Saludar', () => colmena.avisar(`Hola, ${colmena.usuario}`));
+}
+```
+
+| | |
+| --- | --- |
+| `colmena.boton(texto, alHacerClic)` | Botón en la barra lateral |
+| `colmena.bloque(lenguaje, (contenido, caja, nota) => {})` | Dibuja los bloques de código de ese lenguaje |
+| `colmena.notaActual()` | `{ ruta, texto }` de la nota abierta, o `null` |
+| `colmena.notas()` | Todas, como `{ ruta, texto }` |
+| `colmena.insertar(texto)` | Escribe donde está el cursor |
+| `colmena.abrir(ruta)` | Abre una nota (la crea si no existe) |
+| `colmena.avisar(mensaje)` | Mensaje corto en pantalla |
+| `colmena.usuario` | El nombre de quien está usando la app |
+
+## Subirla a un servidor (VPS)
+
+Necesitás:
+
+- Un VPS con **Ubuntu 24.04** (con 1 GB de memoria alcanza) al que entres con clave SSH.
+- Un dominio o subdominio cuyo registro A apunte a la IP del servidor. [DuckDNS](https://www.duckdns.org) da subdominios gratis.
+- Los puertos **80 y 443** abiertos en el panel del proveedor.
+
+Los ejemplos usan `root@IP`. Si tu proveedor te da otro usuario (por ejemplo `ubuntu`), usalo y poné `sudo` delante de los comandos del servidor.
+
+**1. Desde tu computadora**, subí el zip:
+
+```
+scp ~/Downloads/colmena.zip root@IP:/tmp/
+ssh root@IP
+```
+
+**2. En el servidor**, descomprimí:
+
+```
+apt-get update && apt-get install -y unzip
+unzip -o /tmp/colmena.zip -d /opt
+```
+
+**3. Opcional: llevar las notas que ya tenés.** Antes de instalar, y con Colmena apagada, corré esto **en tu computadora** (cambiá la ruta si tu carpeta es otra):
+
+```
+scp -r ~/Downloads/colmena/datos root@IP:/tmp/datos
+```
+
+Y después, en el servidor, `mv /tmp/datos /opt/colmena/`.
+
+**4. En el servidor**, instalá y creá las cuentas:
+
+```
+cd /opt/colmena
+sh desplegar/instalar.sh notas.tudominio.com
+sh desplegar/usuario.sh agregar Santi
+```
+
+Listo: `https://notas.tudominio.com`. El certificado HTTPS se pide y renueva solo, y todo vuelve a arrancar si el servidor se reinicia.
+
+**Actualizar:** repetí los pasos 1 y 2, y después `cd /opt/colmena && sh desplegar/instalar.sh`. Los datos no se tocan.
+
+**Si no abre:** `sudo docker compose logs` (en `/opt/colmena`). Casi siempre es el dominio que no apunta al servidor o los puertos cerrados.
+
+## Armar los instaladores
+
+Los arma GitHub, en sus propias computadoras con Mac y Windows (un `.dmg` no se puede armar en otro sistema). Hace falta una cuenta de GitHub y tener `git` instalado.
+
+1. En github.com, **New repository**, con el nombre que quieras (por ejemplo `colmena`). Puede ser privado. No marques "Add a README".
+2. En una terminal, dentro de la carpeta `colmena`:
+
+```
+git init -b main
+git add .
+git commit -m "Colmena"
+git remote add origin https://github.com/TU-USUARIO/colmena.git
+git push -u origin main
+```
+
+`datos/` y `node_modules/` no se suben: están en `.gitignore`. Revisá igual que no haya claves ni notas privadas antes de subir.
+
+3. Para probar sin publicar nada: en GitHub, pestaña **Actions › Instaladores de escritorio › Run workflow**. A los 10 o 15 minutos, al final de la corrida, en **Artifacts** están el `.dmg` y el `.exe`.
+4. Para publicar una versión: cambiá `version` en `package.json` y corré:
+
+```
+git commit -am "Versión 0.4.1"
+git tag v0.4.1
+git push origin main v0.4.1
+```
+
+GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
+
+En repositorios privados, GitHub descuenta los minutos de Mac mucho más rápido que los de Linux, y el plan gratuito incluye una cantidad limitada por mes.
+
+### Armarlos a mano
+
+En una Mac (para el `.dmg`) o en Windows (para el `.exe`), con Node 22 instalado:
+
+```
+npm ci
+cd escritorio
+npm ci
+npm run empaquetar -- --mac      # o --win
+```
+
+Los instaladores quedan en `escritorio/instaladores/`. Para probar la app sin armar nada: `npm run probar`.
+
+### Firmarlos (opcional)
+
+Con una cuenta de Apple Developer (unos USD 99 al año) y un certificado de Microsoft, el aviso de seguridad desaparece. Se configura con las variables `CSC_LINK` y `CSC_KEY_PASSWORD` (y la firma de Apple, en `mac.identity` dentro de `escritorio/electron-builder.yml`). La guía de electron-builder sobre firma de código explica los pasos.
+
+## Respaldos
+
+El servidor guarda una copia diaria de las notas, pero en su propio disco. Para tener otra **fuera del servidor**, en tu Mac:
+
+```
+cd ~/Downloads/colmena
+sh desplegar/programar-respaldo-mac.sh root@IP
+```
+
+Hace un respaldo en el momento y después uno por día a las 13:00 (si la Mac dormía, al despertar). Quedan los últimos 30 en `~/ColmenaRespaldos`, y te avisa si falla. Los adjuntos van aparte, en `~/ColmenaRespaldos/adjuntos`: se bajan solo los nuevos. Tu clave SSH tiene que funcionar sin pedir contraseña. En Linux, programá `desplegar/respaldar.sh` con cron.
+
+El respaldo incluye notas y cuentas: no lo compartas.
+
+**Recuperar un texto borrado:** abrí el `.tar.gz` y copiá lo que necesites de `notas/`.
+
+**Recuperar un servidor perdido:** instalá de nuevo y, **antes de crear cuentas**, subí el respaldo y los adjuntos desde tu Mac:
+
+```
+scp ~/ColmenaRespaldos/colmena-FECHA.tar.gz root@IP:/tmp/
+scp -r ~/ColmenaRespaldos/adjuntos root@IP:/tmp/adjuntos
+```
+
+Y en el servidor: `sh desplegar/restaurar.sh /tmp/colmena-FECHA.tar.gz /tmp/adjuntos`. Vuelven las notas y las cuentas del respaldo: revisá la lista y quitá a quien ya no deba entrar. Si en el servidor ya había cuentas, se conservan esas.
+
+Restaurar no deshace cambios: los navegadores que tengan una versión más nueva la vuelven a sincronizar.
+
+## Traer notas de Obsidian
+
+1. Apagá Colmena.
+2. **Copiá** tus archivos `.md` (con sus carpetas) dentro de `datos/importar/`.
+3. Volvé a prenderla.
+
+Las imágenes y archivos que las notas usan (`![[foto.png]]` o `![](foto.png)`) se importan como adjuntos.
+
+## Dónde queda todo
+
+En la carpeta `datos/`:
+
+| | |
+| --- | --- |
+| `boveda.yjs` | El estado que se sincroniza |
+| `notas/` | Copia de cada nota en `.md`. Solo para leer: Colmena la reescribe |
+| `respaldos/` | Copia diaria de `notas/`, hasta 30 |
+| `adjuntos/` | Imágenes y archivos |
+| `historial/` | Versiones anteriores de cada nota |
+| `plugins/` | Tus plugins |
+| `usuarios.json` | Cuentas. Las claves no se guardan, solo su cifrado |
+| `secreto.txt` | Firma las sesiones. Borrarlo cierra la sesión de todos |
+
+`datos/` está en `.gitignore`: al publicar el código **no se suben sus notas ni sus cuentas**.
+
+## Seguridad
+
+- Después de 8 intentos fallidos, esa dirección espera hasta 15 minutos.
+- "Salir" borra la copia del navegador solo si el servidor confirma que ya guardó todo en su disco.
+- La clave no se guarda en el navegador; la sesión dura 30 días.
+- Quitar a alguien lo desconecta al momento, pero lo que ya había sincronizado puede seguir en su equipo.
+- No hay permisos: toda cuenta puede leer, editar y borrar todo.
+- Los plugins solo los puede instalar quien tiene acceso a los archivos del servidor.
+- Por `http://` en la red local, claves y notas viajan sin cifrar. Para internet usá `https://` (el despliegue de arriba ya lo hace).
+
+## Lo que todavía no tiene
+
+- Abrirse sin conexión desde cero
+- Actualizarse sola la app de escritorio: se instala la versión nueva encima de la vieja
+- Permisos por carpeta o por persona
+- Mostrar una nota dentro de otra (`![[nota]]`)
+
+## Configuración
+
+| Variable | Por defecto |
+| --- | --- |
+| `PUERTO` | `3000` |
+| `COLMENA_DATOS` | `./datos` |
+| `COLMENA_DIRECCION` | `0.0.0.0` (usá `127.0.0.1` para que solo entre esta máquina o un túnel) |
+| `COLMENA_PROXY` | vacío. Con `1`, cree la dirección que informa un proxy propio |
+| `COLMENA_MAX_ADJUNTO_MB` | `20` |
+| `COLMENA_MAX_ADJUNTOS_MB` | `2048` |
+
+## Para programar
+
+```
+cliente/      la app web (CodeMirror, sin framework)
+compartido/   notas y enlaces, usado por cliente y servidor
+servidor/     sincronización (Hocuspocus + Yjs), cuentas y archivos
+desplegar/    instalación en un VPS y respaldos
+escritorio/   la app de escritorio (Electron) y cómo se empaqueta
+plugins-ejemplo/
+```
+
+`npm test` corre las pruebas. `npm run build` arma la app en `publico/`.
+
+## Licencia
+
+MIT. La tipografía Atkinson Hyperlegible Next tiene licencia SIL OFL.

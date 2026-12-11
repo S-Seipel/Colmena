@@ -1,0 +1,16 @@
+{
+  "name": "colmena-escritorio",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Colmena como app de escritorio para Mac y Windows (arma los instaladores).",
+  "license": "MIT",
+  "scripts": {
+    "preparar": "node preparar.mjs",
+    "probar": "node preparar.mjs && electron app",
+    "empaquetar": "node preparar.mjs && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

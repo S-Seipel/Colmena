@@ -1,0 +1,5 @@
+# Caddy pide y renueva solo el certificado HTTPS del dominio.
+{$DOMINIO} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy {$DESTINO:colmena:3000}
+}

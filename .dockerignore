@@ -1,0 +1,9 @@
+node_modules
+publico
+datos
+datos.antes-*
+.env
+.git
+*.tar.gz
+escritorio
+.github

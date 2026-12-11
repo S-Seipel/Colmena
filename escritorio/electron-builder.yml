@@ -1,0 +1,53 @@
+# Cómo se arman los instaladores. Los arma GitHub (ver ../.github/workflows/escritorio.yml)
+# o se pueden armar a mano con:  npm run empaquetar -- --mac   (en una Mac)   o   --win   (en Windows)
+appId: app.colmena.escritorio
+productName: Colmena
+copyright: Colmena, licencia MIT
+directories:
+  app: app
+  buildResources: build
+  output: instaladores
+asar: false
+files:
+  - "**/*"
+  - "!package-lock.json"
+  - "!node_modules/**"
+# Las dependencias del servidor van aparte, completas: resources/node_modules.
+# (Si se dejan al empaquetador, se pierden archivos y el servidor no arranca.)
+extraResources:
+  - from: app/node_modules
+    to: node_modules
+artifactName: "Colmena-${version}-${os}-${arch}.${ext}"
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  # Firma "ad hoc": no es un certificado de Apple, pero hace falta para que arranque en las Mac con chip Apple.
+  # Con un certificado de Apple Developer se cambia por el nombre del certificado (ver el README).
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+dmg:
+  title: "Colmena ${version}"
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Colmena
+  deleteAppDataOnUninstall: false
+
+linux:
+  category: Office
+  icon: build/icon.png
+  target:
+    - target: AppImage
+      arch: [x64]

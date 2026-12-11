@@ -1,0 +1,95 @@
+# Arma los instaladores de Colmena para Mac (.dmg) y Windows (.exe).
+#   - A mano: pestaña "Actions" de GitHub > "Instaladores de escritorio" > "Run workflow".
+#     Los instaladores quedan para bajar al final de esa corrida.
+#   - Al subir una etiqueta de versión (por ejemplo v0.3.0) los arma y los publica en "Releases".
+name: Instaladores de escritorio
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Probar Colmena
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: La etiqueta coincide con la versión del package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "La etiqueta es $GITHUB_REF_NAME pero package.json dice $version. Cambiá la versión en package.json y volvé a etiquetar."
+            exit 1
+          fi
+
+  armar:
+    name: Instalador para ${{ matrix.nombre }}
+    needs: probar
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Mac
+            sistema: macos-latest
+            opcion: --mac
+          - nombre: Windows
+            sistema: windows-latest
+            opcion: --win
+    runs-on: ${{ matrix.sistema }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            escritorio/package-lock.json
+      - name: Instalar Colmena
+        run: npm ci
+      - name: Instalar las herramientas de escritorio
+        working-directory: escritorio
+        run: npm ci
+      - name: Armar el instalador
+        working-directory: escritorio
+        run: npm run empaquetar -- ${{ matrix.opcion }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.nombre }}
+          path: |
+            escritorio/instaladores/*.dmg
+            escritorio/instaladores/*.exe
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar en Releases
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: armar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: instaladores
+          merge-multiple: true
+      - name: Crear el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l instaladores
+          gh release create "$GITHUB_REF_NAME" instaladores/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Colmena $GITHUB_REF_NAME" \
+            --notes "Instaladores de escritorio: el .dmg es para Mac (arm64 si tiene chip Apple, x64 si es Intel) y el .exe es para Windows."

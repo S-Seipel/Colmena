@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipo y conexión</title>
+<link rel="stylesheet" href="pantallas.css">
+</head>
+<body>
+<main>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.500v-29Z" fill="#f2a90f"/><path d="M32 19 43 25.500v13L32 45 21 38.500v-13Z" fill="#232a3b"/></svg>
+  <h1>Equipo y conexión</h1>
+
+  <div id="servidor" hidden>
+    <h2>Que entren tus compañeros</h2>
+    <p>Tienen que abrir Colmena, elegir <strong>Unirme al espacio de mi equipo</strong> y escribir una de estas direcciones. También funciona en el navegador.</p>
+    <ul class="lista" id="direcciones"></ul>
+    <p id="sin-red" hidden>No encontré una conexión de red. Conectate a la wifi para que otros puedan entrar.</p>
+    <p>Funciona mientras esta computadora esté prendida y con Colmena abierta.</p>
+
+    <h2>Personas con acceso</h2>
+    <ul class="lista" id="personas"></ul>
+    <form class="alta" id="form-alta" autocomplete="off">
+      <div>
+        <label for="nuevo">Sumar a alguien</label>
+        <input id="nuevo" name="nombre" maxlength="30" spellcheck="false" placeholder="Nombre">
+      </div>
+      <button class="principal" type="submit">Agregar</button>
+    </form>
+    <p class="error" id="error-personas" role="alert"></p>
+    <div class="aviso" id="resultado" hidden>
+      <p><strong id="resultado-usuario"></strong></p>
+      <p>Clave: <code id="resultado-clave"></code></p>
+      <div class="acciones"><button class="secundario" id="copiar-resultado">Copiar la clave</button></div>
+      <p>Pasásela en privado. <strong>No se puede volver a ver.</strong></p>
+    </div>
+    <p class="listo" id="copiada" role="status"></p>
+
+    <h2>Dónde se guardan las notas</h2>
+    <p>En esta computadora. Cada nota es un archivo .md y en la subcarpeta plugins van los plugins.</p>
+    <p><code id="carpeta"></code></p>
+    <div class="acciones"><button class="secundario" id="abrir-carpeta">Abrir la carpeta</button></div>
+  </div>
+
+  <div id="cliente" hidden>
+    <p>Estás usando el espacio de tu equipo en:</p>
+    <p><code id="direccion"></code></p>
+    <p>Las cuentas se administran desde la computadora que hace de servidor.</p>
+  </div>
+
+  <h2>Cambiar de modo</h2>
+  <p>Volvé a la pantalla de inicio para armar un espacio nuevo o conectarte a otro.</p>
+  <div class="acciones"><button class="secundario" id="cambiar">Volver al inicio…</button></div>
+
+  <p class="pie" id="version"></p>
+</main>
+<script src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Colmena en un servidor, con HTTPS automático. Se usa desde desplegar/instalar.sh
+services:
+  colmena:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      COLMENA_PROXY: "1" # confiar en la dirección que informa Caddy
+    volumes:
+      - ./datos:/datos
+    logging: &registros
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [colmena]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMINIO: ${DOMINIO:?Falta DOMINIO en el archivo .env}
+    volumes:
+      - ./desplegar/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_datos:/data
+      - caddy_config:/config
+    logging: *registros
+
+volumes:
+  caddy_datos:
+  caddy_config:

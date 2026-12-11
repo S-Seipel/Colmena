@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colmena</title>
+<link rel="stylesheet" href="pantallas.css">
+</head>
+<body>
+<main>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.500v-29Z" fill="#f2a90f"/><path d="M32 19 43 25.500v13L32 45 21 38.500v-13Z" fill="#232a3b"/></svg>
+
+  <section id="elegir">
+    <h1>Colmena</h1>
+    <p>Las notas del equipo, escritas entre todos al mismo tiempo.</p>
+    <div class="opciones">
+      <button class="opcion" id="usar-servidor" data-foco>
+        <strong>Armar el espacio de mi equipo</strong>
+        <span>Esta computadora guarda las notas y los demás se conectan a ella. No hace falta instalar nada más.</span>
+      </button>
+      <button class="opcion" id="usar-cliente">
+        <strong>Unirme al espacio de mi equipo</strong>
+        <span>Alguien de tu equipo ya tiene Colmena funcionando. Vas a necesitar su dirección y tu cuenta.</span>
+      </button>
+    </div>
+    <p>Para trabajar juntos tienen que estar en la misma red, por ejemplo la misma wifi.</p>
+    <p class="error" id="error-elegir" role="alert"></p>
+  </section>
+
+  <section id="cliente" hidden>
+    <h1>Unirme a mi equipo</h1>
+    <p>Pedile a quien armó el espacio la dirección que aparece en <strong>Archivo › Equipo y conexión</strong>. Se ve así: 192.168.1.23:3000</p>
+    <form id="form-cliente" autocomplete="off">
+      <label for="direccion">Dirección del servidor</label>
+      <input id="direccion" name="direccion" spellcheck="false" placeholder="192.168.1.23:3000" data-foco>
+      <p class="error" id="error-cliente" role="alert"></p>
+      <div class="acciones">
+        <button class="principal" type="submit" id="conectar">Conectarme</button>
+        <button class="texto" type="button" data-volver>Volver</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="cargando" hidden>
+    <h1>Preparando Colmena…</h1>
+    <p role="status">Un momento, se está encendiendo el servidor de esta computadora.</p>
+  </section>
+
+  <section id="cuenta" hidden>
+    <h1>Creá tu cuenta</h1>
+    <p>Con ella entrás a las notas. A tus compañeros les sumás una cuenta cada uno desde <strong>Archivo › Equipo y conexión</strong>.</p>
+    <form id="form-cuenta" autocomplete="off">
+      <label for="nombre">¿Cómo te llamás?</label>
+      <input id="nombre" name="nombre" maxlength="30" spellcheck="false" data-foco>
+      <p class="error" id="error-cuenta" role="alert"></p>
+      <div class="acciones"><button class="principal" type="submit">Crear mi cuenta</button></div>
+    </form>
+    <div class="aviso" id="aviso-windows" hidden>
+      <p>Si Windows pregunta si permite que Colmena use la red, elegí <strong>Redes privadas</strong>. Eso es lo que deja entrar a tus compañeros.</p>
+    </div>
+    <div class="aviso" id="aviso-mac" hidden>
+      <p>Si macOS pregunta si Colmena puede aceptar conexiones entrantes, elegí <strong>Permitir</strong>. Eso es lo que deja entrar a tus compañeros.</p>
+    </div>
+  </section>
+
+  <section id="clave" hidden>
+    <h1 id="saludo">Listo</h1>
+    <p>Esta es tu clave. Anotala ahora: <strong>no se puede volver a ver</strong>. Después la podés cambiar con el botón Clave dentro de Colmena.</p>
+    <div class="clave" id="clave-creada"></div>
+    <div class="acciones">
+      <button class="secundario" id="copiar-clave" data-foco>Copiar la clave</button>
+      <button class="principal" id="abrir-colmena">Abrir Colmena</button>
+    </div>
+    <p class="listo" id="copiada" role="status"></p>
+  </section>
+</main>
+<script src="inicio.js"></script>
+</body>
+</html>

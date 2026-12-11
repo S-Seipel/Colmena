@@ -1,0 +1,621 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as esperar } from 'node:timers/promises';
+import * as Y from 'yjs';
+import { HocuspocusProvider } from '@hocuspocus/provider';
+import { NOMBRE_DOC, notasDe, crearNota, listarNotas, renombrarNota, borrarNota, rutaLibre } from '../compartido/boveda.js';
+import { aHtml, tildarTarea } from '../cliente/vista.js';
+import { limpiarRuta } from '../compartido/rutas.js';
+import { abrirCuentas } from '../servidor/cuentas.js';
+import { agrupar, ipDe, crearIntentos, crearCupo } from '../servidor/limites.js';
+import { abrirHistorial } from '../servidor/historial.js';
+import { traerAdjuntos } from '../servidor/almacen.js';
+
+const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test('los nombres de nota no pueden salirse de la carpeta de datos', () => {
+  assert.equal(limpiarRuta('../../etc/passwd'), 'etc/passwd');
+  assert.equal(limpiarRuta('C:\\Windows\\x'), 'C/Windows/x');
+  assert.equal(limpiarRuta('CON'), '_CON');
+  assert.equal(limpiarRuta('  '), 'Sin título');
+  assert.equal(limpiarRuta('Ideas/App.md'), 'Ideas/App');
+});
+
+test('renombrar actualiza los enlaces y conserva alias y sección', () => {
+  const doc = new Y.Doc();
+  const id = crearNota(doc, 'Ideas/Turnos', 'hola');
+  crearNota(doc, 'Índice', '[[Turnos]] [[Ideas/Turnos|la app]] [[turnos#Costos]] [[Otra]]');
+  renombrarNota(doc, id, 'Proyectos/Agenda');
+  const indice = listarNotas(doc).find((n) => n.ruta === 'Índice').texto.toString();
+  assert.equal(indice, '[[Agenda]] [[Proyectos/Agenda|la app]] [[Agenda#Costos]] [[Otra]]');
+});
+
+test('dos notas no quedan con el mismo nombre, y la papelera libera el nombre', () => {
+  const doc = new Y.Doc();
+  const id = crearNota(doc, 'Plan');
+  assert.equal(rutaLibre(doc, 'plan'), 'plan 2');
+  borrarNota(doc, id);
+  assert.equal(rutaLibre(doc, 'plan'), 'plan');
+});
+
+// --- Cuentas y límites -----------------------------------------------------
+
+const carpetaTemporal = () => fs.mkdtempSync(path.join(os.tmpdir(), 'colmena-'));
+
+test('las sesiones no se pueden falsificar y mueren al quitar o cambiar la clave', async (t) => {
+  const datos = carpetaTemporal();
+  t.after(() => fs.rmSync(datos, { recursive: true, force: true }));
+  const cuentas = abrirCuentas(datos);
+
+  const { clave } = await cuentas.agregar('Sofi');
+  await assert.rejects(cuentas.agregar('sofi'), /Ya existe/);
+  await assert.rejects(cuentas.agregar('a/b'), /nombre/);
+  assert.ok(!fs.readFileSync(cuentas.archivo, 'utf8').includes(clave), 'la clave quedó guardada en texto');
+  assert.equal(await cuentas.ingresar('Sofi', 'otra'), null);
+  assert.equal(await cuentas.ingresar('nadie', clave), null);
+
+  const { sesion, nombre } = await cuentas.ingresar(' SOFI ', clave);
+  assert.equal(nombre, 'Sofi');
+  const dentro = cuentas.abrirSesion(sesion);
+  assert.equal(dentro.usuario, 'Sofi');
+
+  const [, firma] = sesion.split('.');
+  const eterna = Buffer.from(JSON.stringify(['Sofi', Date.now() + 1e12])).toString('base64url');
+  for (const falsa of [`${eterna}.${firma}`, `${sesion}x`, 'basura', '', null]) {
+    assert.equal(cuentas.abrirSesion(falsa), null);
+  }
+
+  assert.equal(cuentas.vigente(dentro), true);
+  assert.equal(cuentas.vigente({ ...dentro, vence: Date.now() - 1 }), false, 'una sesión vencida sigue adentro');
+  assert.equal(cuentas.abrirSesion('a'.repeat(4_000_000)), null);
+
+  await cuentas.nuevaClave('Sofi');
+  assert.equal(cuentas.abrirSesion(sesion), null);
+  assert.equal(cuentas.vigente(dentro), false);
+  cuentas.quitar('sofi');
+  assert.deepEqual(cuentas.lista(), []);
+});
+
+test('límites: intentos, direcciones inventadas y cupo de conexiones', () => {
+  let reloj = 0;
+  const intentos = crearIntentos({ maximo: 3, ventana: 1000, ahora: () => reloj });
+  for (let i = 0; i < 3; i++) assert.equal(intentos.tomar('a'), 0);
+  assert.ok(intentos.tomar('a') > 0);
+  assert.equal(intentos.tomar('b'), 0);
+  reloj = 1001;
+  assert.equal(intentos.tomar('a'), 0);
+
+  const pedido = (remoteAddress, xff) => ({ socket: { remoteAddress }, headers: { 'x-forwarded-for': xff } });
+  assert.equal(ipDe(pedido('8.8.8.8', '1.2.3.4')), '8.8.8.8'); // de afuera no se le cree
+  assert.equal(ipDe(pedido('::1', 'inventada, 1.2.3.4')), '1.2.3.4'); // túnel local
+  assert.equal(ipDe(pedido('172.18.0.2', '1.2.3.4'), true), '1.2.3.4'); // Caddy
+  assert.equal(agrupar('2001:db8:1:2:aaaa::1'), agrupar('2001:db8:1:2::ffff'));
+  assert.equal(agrupar('::ffff:10.0.0.1'), '10.0.0.1');
+
+  const cupo = crearCupo({ porIp: 2, total: 3 });
+  assert.ok(cupo.tomar('a') && cupo.tomar('a'));
+  assert.ok(!cupo.tomar('a'));
+  assert.ok(cupo.tomar('b'));
+  assert.ok(!cupo.tomar('c'));
+  cupo.soltar('a');
+  assert.ok(cupo.tomar('c'));
+});
+
+test('una entrada mal armada no rompe la bóveda', () => {
+  const doc = new Y.Doc();
+  const id = crearNota(doc, 'Buena', 'hola');
+  const rara = new Y.Map();
+  rara.set('ruta', 5);
+  notasDe(doc).set('x', 1);
+  notasDe(doc).set('y', rara);
+  borrarNota(doc, 'x');
+  assert.equal(renombrarNota(doc, 'y', 'Otra'), null);
+  assert.deepEqual(listarNotas(doc).map((n) => n.id), [id]);
+});
+
+test('dos personas tildando la misma casilla a la vez', () => {
+  const a = new Y.Doc();
+  a.getText('t').insert(0, '- [ ] tarea');
+  const b = new Y.Doc();
+  Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+  tildarTarea(a.getText('t'), 0, true);
+  tildarTarea(b.getText('t'), 0, true);
+  Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
+  assert.match(aHtml(a.getText('t').toString(), () => true), /type="checkbox"[^>]*checked/);
+  tildarTarea(a.getText('t'), 0, false);
+  assert.equal(a.getText('t').toString(), '- [ ] tarea');
+});
+
+test('el historial guarda cómo estaba antes, y siempre antes de un borrado grande', () => {
+  const datos = carpetaTemporal();
+  let reloj = 1_000_000_000_000;
+  const historial = abrirHistorial(datos, { ahora: () => reloj });
+  const doc = new Y.Doc();
+  const id = crearNota(doc, 'Plan', 'versión uno');
+  historial.observar(doc);
+  historial.recordar(doc);
+  const texto = listarNotas(doc)[0].texto;
+  const versiones = () => historial.lista(id).map((v) => historial.leer(id, v.momento));
+  const escribir = (que, despues = 1000) => {
+    reloj += despues;
+    texto.insert(texto.length, que);
+    historial.registrar(doc);
+  };
+
+  escribir(' y más');
+  assert.deepEqual(versiones(), ['versión uno']);
+  escribir(' y más'); // enseguida: no se guarda otra
+  assert.equal(versiones().length, 1);
+  escribir(' fin', 6 * 60_000);
+  assert.equal(versiones()[0], 'versión uno y más y más');
+
+  escribir('x'.repeat(1000));
+  const entera = texto.toString();
+  reloj += 1000;
+  texto.delete(0, texto.length);
+  historial.registrar(doc);
+  assert.equal(versiones()[0], entera, 'se perdió lo borrado');
+
+  const cambiar = (accion) => {
+    reloj += 1000;
+    doc.transact(accion);
+    historial.registrar(doc);
+  };
+  // Pegar encima de todo algo del mismo largo.
+  escribir('trabajo reciente '.repeat(50), 6 * 60_000);
+  escribir('!');
+  const reciente = texto.toString();
+  cambiar(() => { texto.delete(0, texto.length); texto.insert(0, 'z'.repeat(reciente.length)); });
+  assert.ok(versiones().includes(reciente), 'se perdió lo pisado');
+
+  // Borrar de a poco hasta vaciar.
+  escribir(' otra tanda'.repeat(60));
+  const completa = texto.toString();
+  while (texto.length) cambiar(() => texto.delete(0, Math.min(150, texto.length)));
+  assert.ok(versiones().includes(completa), 'se perdió lo borrado de a poco');
+
+  // Corregir errores de tipeo no llena el historial.
+  escribir('texto normal', 6 * 60_000);
+  escribir('.');
+  const cuantas = versiones().length;
+  for (let i = 0; i < 60; i++) cambiar(() => { texto.delete(texto.length - 3, 3); texto.insert(texto.length, 'abcd'); });
+  assert.equal(versiones().length, cuantas);
+
+  for (let i = 0; i < 400; i++) escribir('a', 6 * 60_000);
+  assert.ok(versiones().length <= 200, 'el historial crece sin límite');
+  assert.equal(historial.leer('../../x', 1), null);
+  assert.deepEqual(historial.lista('../..'), []);
+  fs.rmSync(datos, { recursive: true, force: true });
+});
+
+// --- Contra el servidor de verdad ------------------------------------------
+
+async function prender(datos, puerto) {
+  const proceso = spawn(process.execPath, ['servidor/index.js'], {
+    cwd: raiz,
+    env: { ...process.env, PUERTO: String(puerto), COLMENA_DATOS: datos, COLMENA_MAX_ADJUNTO_MB: '1' },
+  });
+  let salida = '';
+  proceso.stderr.on('data', (d) => { salida += d; });
+  await new Promise((listo, fallo) => {
+    proceso.stdout.on('data', (d) => { if (String(d).includes('Colmena está andando')) listo(); });
+    proceso.once('exit', () => fallo(new Error(salida || 'el servidor se cerró')));
+  });
+  return proceso;
+}
+
+async function apagar(proceso) {
+  const fin = new Promise((r) => proceso.once('exit', r));
+  proceso.kill('SIGINT');
+  await fin;
+}
+
+async function matar(proceso) {
+  if (proceso.exitCode !== null || proceso.signalCode !== null) return;
+  const fin = new Promise((r) => proceso.once('exit', r));
+  proceso.kill('SIGKILL');
+  await fin;
+}
+
+const pedirIngreso = (puerto, usuario, clave, ip) =>
+  fetch(`http://127.0.0.1:${puerto}/entrar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(ip && { 'X-Forwarded-For': ip }) },
+    body: JSON.stringify({ usuario, clave }),
+  });
+
+function conectar(puerto, token) {
+  const doc = new Y.Doc();
+  const eventos = { rechazado: false };
+  return new Promise((listo, fallo) => {
+    const proveedor = new HocuspocusProvider({
+      url: `ws://127.0.0.1:${puerto}`,
+      name: NOMBRE_DOC,
+      document: doc,
+      token,
+      onSynced: () => listo({ doc, proveedor, eventos }),
+      onAuthenticationFailed: () => {
+        eventos.rechazado = true;
+        proveedor.destroy();
+        fallo(new Error('sesión rechazada'));
+      },
+    });
+  });
+}
+
+async function hasta(condicion, mensaje, segundos = 5) {
+  for (let i = 0; i < segundos * 20; i++) {
+    if (condicion()) return;
+    await esperar(50);
+  }
+  assert.fail(mensaje);
+}
+
+const leerNota = (doc, ruta) => listarNotas(doc).find((n) => n.ruta === ruta)?.texto.toString();
+const textoDe = (doc, id) => listarNotas(doc).find((n) => n.id === id).texto;
+const puertoAlAzar = () => 20000 + Math.floor(Math.random() * 20000);
+
+async function montar(t, ...nombres) {
+  const datos = carpetaTemporal();
+  const cuentas = abrirCuentas(datos);
+  const claves = {};
+  for (const nombre of nombres) claves[nombre] = (await cuentas.agregar(nombre)).clave;
+  const puerto = puertoAlAzar();
+  const mundo = { datos, puerto, cuentas, claves, servidor: await prender(datos, puerto), abiertos: [] };
+  mundo.entrar = async (nombre) => {
+    const { sesion } = await (await pedirIngreso(puerto, nombre, claves[nombre])).json();
+    const cliente = await conectar(puerto, sesion);
+    mundo.abiertos.push(cliente.proveedor);
+    return { ...cliente, sesion };
+  };
+  t.after(async () => {
+    mundo.abiertos.forEach((p) => p.destroy());
+    await matar(mundo.servidor); // si sigue escribiendo, la carpeta no se puede borrar
+    fs.rmSync(datos, { recursive: true, force: true });
+  });
+  return mundo;
+}
+
+test('colaboración en vivo, copia en .md, reinicio e importación', { timeout: 40_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const { datos, puerto } = mundo;
+  const ana = await mundo.entrar('Ana');
+  const beto = await mundo.entrar('Beto');
+  assert.ok(leerNota(ana.doc, 'Bienvenida'));
+
+  const id = crearNota(ana.doc, 'Ideas/Reunión', 'base\n');
+  await hasta(() => leerNota(beto.doc, 'Ideas/Reunión') === 'base\n', 'Beto no recibió la nota');
+
+  // Los dos escriben en el mismo instante: no se pierde nada y quedan iguales.
+  textoDe(ana.doc, id).insert(0, 'Ana. ');
+  textoDe(beto.doc, id).insert(5, 'Beto.');
+  await hasta(() => {
+    const a = leerNota(ana.doc, 'Ideas/Reunión');
+    return a === leerNota(beto.doc, 'Ideas/Reunión') && a.includes('Ana.') && a.includes('Beto.');
+  }, 'las dos copias no coinciden');
+  const final = leerNota(ana.doc, 'Ideas/Reunión');
+
+  const archivo = path.join(datos, 'notas', 'Ideas', 'Reunión.md');
+  await hasta(() => fs.existsSync(archivo) && fs.readFileSync(archivo, 'utf8') === final, 'no se escribió el .md');
+
+  renombrarNota(ana.doc, id, 'Archivo/Reunión');
+  await hasta(() => fs.existsSync(path.join(datos, 'notas', 'Archivo', 'Reunión.md')) && !fs.existsSync(archivo),
+    'el .md no se movió');
+
+  ana.proveedor.destroy();
+  beto.proveedor.destroy();
+  await apagar(mundo.servidor);
+
+  fs.mkdirSync(path.join(datos, 'importar', 'Obsidian'), { recursive: true });
+  fs.writeFileSync(path.join(datos, 'importar', 'Obsidian', 'Vieja.md'), 'traída\r\nde Obsidian');
+  mundo.servidor = await prender(datos, puerto);
+
+  // La sesión de antes sigue valiendo después de reiniciar.
+  const otra = await conectar(puerto, ana.sesion);
+  mundo.abiertos.push(otra.proveedor);
+  assert.equal(leerNota(otra.doc, 'Archivo/Reunión'), final);
+  assert.equal(leerNota(otra.doc, 'Obsidian/Vieja'), 'traída\nde Obsidian');
+  assert.equal(listarNotas(otra.doc).filter((n) => n.ruta === 'Bienvenida').length, 1);
+});
+
+test('lo escrito sin conexión llega entero pese a los topes', { timeout: 60_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const ana = await mundo.entrar('Ana');
+  const beto = await mundo.entrar('Beto');
+  const id = crearNota(ana.doc, 'Larga', '');
+  await hasta(() => leerNota(beto.doc, 'Larga') === '', 'no llegó la nota');
+
+  await apagar(mundo.servidor);
+  for (let i = 0; i < 3000; i++) textoDe(ana.doc, id).insert(textoDe(ana.doc, id).length, 'a'); // 3000 teclas
+  textoDe(beto.doc, id).insert(0, 'b'.repeat(2_000_000)); // y un pegado enorme
+  mundo.servidor = await prender(mundo.datos, mundo.puerto);
+
+  await hasta(() => {
+    const a = leerNota(ana.doc, 'Larga');
+    return a.length === 2_003_000 && a === leerNota(beto.doc, 'Larga');
+  }, 'no se sincronizó lo escrito sin conexión', 45);
+});
+
+test('quien no tiene cuenta no entra, y quien pierde el acceso sale al instante', { timeout: 40_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const { puerto, claves, cuentas } = mundo;
+
+  for (const token of ['', 'clave-de-prueba', 'a.b']) await assert.rejects(conectar(puerto, token), /rechazada/);
+
+  // 8 intentos fallidos y se corta, incluso si después acierta.
+  for (let i = 0; i < 8; i++) assert.equal((await pedirIngreso(puerto, 'Ana', 'mal', '9.9.9.9')).status, 401);
+  const frenado = await pedirIngreso(puerto, 'Ana', claves.Ana, '9.9.9.9');
+  assert.equal(frenado.status, 429);
+  assert.ok(Number(frenado.headers.get('retry-after')) > 0);
+  // Mandarlos todos juntos tampoco sirve.
+  const rafaga = await Promise.all(Array.from({ length: 30 }, () => pedirIngreso(puerto, 'Ana', 'mal', '7.7.7.7')));
+  assert.ok(rafaga.filter((r) => r.status === 401).length <= 8);
+  // El resto del equipo no se ve afectado.
+  assert.equal((await pedirIngreso(puerto, 'Ana', claves.Ana, '5.5.5.5')).status, 200);
+
+  const gigante = await pedirIngreso(puerto, 'x'.repeat(100_000), 'y').then((r) => r.status, () => 'cortado');
+  assert.ok(gigante === 413 || gigante === 'cortado', String(gigante));
+
+  // Sin sesión no se puede acumular datos en el servidor.
+  const intruso = new WebSocket(`ws://127.0.0.1:${puerto}`);
+  const cerrado = new Promise((r) => intruso.addEventListener('close', r));
+  await new Promise((r) => intruso.addEventListener('open', r));
+  intruso.send(new Uint8Array(5 * 1024 * 1024));
+  await cerrado;
+
+  const ana = await mundo.entrar('Ana');
+  const beto = await mundo.entrar('Beto');
+  const id = crearNota(ana.doc, 'Secreto', 'antes');
+  await hasta(() => leerNota(beto.doc, 'Secreto') === 'antes', 'no sincronizó');
+
+  // Nadie puede aparecer con el nombre de otro.
+  const nombreVisto = (desde, de) => desde.proveedor.awareness.getStates().get(de.doc.clientID)?.user?.name;
+  ana.proveedor.awareness.setLocalStateField('user', { name: 'Beto', color: '#000000' });
+  beto.proveedor.awareness.setLocalStateField('user', { name: 'Beto', color: '#111111' });
+  await hasta(() => nombreVisto(beto, ana) === 'Ana' && nombreVisto(ana, beto) === 'Beto', 'nombres mal puestos');
+  for (let i = 0; i < 5; i++) {
+    ana.proveedor.awareness.setLocalStateField('nota', `n${i}`);
+    beto.proveedor.awareness.setLocalStateField('nota', `m${i}`);
+    await esperar(60);
+  }
+  assert.equal(nombreVisto(beto, ana), 'Ana');
+  assert.equal(nombreVisto(ana, beto), 'Beto');
+
+  // El color termina en un style: solo se acepta un color.
+  ana.proveedor.awareness.setLocalStateField('user', { name: 'x', color: 'red', colorLight: 'red;position:fixed' });
+  const visto = () => beto.proveedor.awareness.getStates().get(ana.doc.clientID)?.user;
+  await hasta(() => visto()?.color === '#475569', 'color sin filtrar');
+  assert.equal(visto().colorLight, '#47556933');
+
+  cuentas.quitar('Beto');
+  await hasta(() => beto.eventos.rechazado, 'Beto siguió conectado', 10);
+  textoDe(ana.doc, id).insert(0, 'después ');
+  textoDe(beto.doc, id).insert(0, 'intruso ');
+  await esperar(1000);
+  assert.equal(leerNota(beto.doc, 'Secreto'), 'intruso antes', 'Beto siguió recibiendo cambios');
+  assert.equal(leerNota(ana.doc, 'Secreto'), 'después antes', 'Beto siguió escribiendo');
+  assert.equal((await pedirIngreso(puerto, 'Beto', claves.Beto, '6.6.6.6')).status, 401);
+});
+
+test('quien no entró ocupa pocos lugares y por poco tiempo', { timeout: 60_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana');
+  const { puerto } = mundo;
+  // Con sesión no se gasta ese cupo: entran más de 10 desde la misma dirección.
+  for (let i = 0; i < 15; i++) await mundo.entrar('Ana');
+
+  const abrir = () => new Promise((resolver) => {
+    const s = new WebSocket(`ws://127.0.0.1:${puerto}`);
+    s.addEventListener('open', () => resolver(s));
+    s.addEventListener('error', () => resolver(null));
+  });
+  const todas = await Promise.all(Array.from({ length: 30 }, abrir));
+  assert.equal(todas.filter(Boolean).length, 10);
+  todas.forEach((s) => s?.close());
+  await esperar(500);
+  const nueva = await abrir();
+  assert.ok(nueva, 'no se liberó el cupo');
+  nueva.close();
+
+  // Un mensaje que nunca termina de llegar se corta solo.
+  const antes = Date.now();
+  const lento = net.connect(puerto, '127.0.0.1');
+  lento.on('error', () => {});
+  lento.on('data', () => {});
+  lento.write('GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  await esperar(200);
+  lento.write(Buffer.from([0x82, 0xff, 0, 0, 0, 0, 0, 0x30, 0, 0, 1, 2, 3, 4, 9, 9, 9]));
+  await new Promise((r) => lento.on('close', r));
+  assert.ok(Date.now() - antes < 20_000, 'siguió ocupando lugar');
+});
+
+test('un pedido mal armado no tira el servidor', { timeout: 30_000 }, async (t) => {
+  const { puerto } = await montar(t, 'Ana');
+  const base = `http://127.0.0.1:${puerto}`;
+  for (const ruta of ['/%00.js', '/a%00b', '/..%2f..%2fpackage.json', '/%ff', `/${'a'.repeat(5000)}.js`]) {
+    const { status } = await fetch(base + ruta);
+    assert.ok(status === 404 || status === 400, `${ruta}: ${status}`);
+  }
+  assert.equal((await fetch(`${base}/info`)).status, 200);
+
+  // Pedidos más grandes de lo permitido, con y sin sesión, y esperar el corte.
+  const grande = 'x'.repeat(300_000);
+  for (const ruta of ['/entrar', '/clave', '/adjuntos', '/nada', '/info']) {
+    await fetch(base + ruta, { method: 'POST', body: grande }).catch(() => {});
+  }
+  await esperar(3000);
+  assert.equal((await fetch(`${base}/info`, { headers: { Connection: 'close' } })).status, 200);
+});
+
+const llamar = (puerto, ruta, { sesion, galleta, method = 'GET', body } = {}) =>
+  fetch(`http://127.0.0.1:${puerto}${ruta}`, {
+    method,
+    body,
+    headers: { ...(sesion && { Authorization: `Bearer ${sesion}` }), ...(galleta && { Cookie: galleta }) },
+  });
+
+test('adjuntos: solo con cuenta, y nunca se ejecutan', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const { puerto, cuentas } = mundo;
+  const { sesion } = await mundo.entrar('Beto');
+  const subir = (nombre, body, quien = sesion) =>
+    llamar(puerto, `/adjuntos?nombre=${encodeURIComponent(nombre)}`, { sesion: quien, method: 'POST', body });
+  const imagen = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+
+  assert.equal((await subir('foto.png', imagen, null)).status, 401);
+  const { archivo } = await (await subir('../../Foto de la Reunión.PNG', imagen)).json();
+  assert.match(archivo, /^[a-f0-9]{12}-foto-de-la-reunion\.png$/);
+
+  assert.equal((await llamar(puerto, `/adjuntos/${archivo}`)).status, 401);
+  const puesta = await llamar(puerto, '/sesion', { sesion, method: 'POST', body: '{"recordar":true}' });
+  assert.match(puesta.headers.get('set-cookie'), /HttpOnly; SameSite=Strict; Max-Age=\d+/);
+  const galleta = puesta.headers.get('set-cookie').split(';')[0];
+  const bajada = await llamar(puerto, `/adjuntos/${archivo}`, { galleta });
+  assert.equal(bajada.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await bajada.arrayBuffer()), imagen);
+  assert.equal(bajada.headers.get('cache-control'), 'private, no-cache');
+  const otraVez = (cabeceras) => fetch(`http://127.0.0.1:${puerto}/adjuntos/${archivo}`, { headers: cabeceras });
+  const etag = bajada.headers.get('etag');
+  assert.equal((await otraVez({ Cookie: galleta, 'If-None-Match': etag })).status, 304);
+  assert.equal((await otraVez({ 'If-None-Match': etag })).status, 401);
+  assert.equal((await llamar(puerto, '/sesion', { sesion, method: 'POST', body: 'null' })).status, 204);
+  // La galleta sirve para leer, no para cambiar nada.
+  assert.equal((await llamar(puerto, '/adjuntos?nombre=a.png', { galleta, method: 'POST', body: 'x' })).status, 401);
+
+  const pagina = await (await subir('trampa.html', '<script>alert(1)</script>')).json();
+  const html = await llamar(puerto, `/adjuntos/${pagina.archivo}`, { galleta });
+  assert.equal(html.headers.get('content-type'), 'application/octet-stream');
+  assert.match(html.headers.get('content-disposition'), /^attachment/);
+  assert.match(html.headers.get('content-security-policy'), /sandbox/);
+
+  for (const ruta of ['/adjuntos/..%2fusuarios.json', '/adjuntos/%2e%2e%2fsecreto.txt', '/adjuntos/']) {
+    assert.equal((await llamar(puerto, ruta, { galleta })).status, 404, ruta);
+  }
+  const pesado = await subir('grande.bin', Buffer.alloc(1024 * 1024 + 1)).then((r) => r.status, () => 'cortado');
+  assert.ok(pesado === 413 || pesado === 'cortado');
+  assert.equal((await subir('vacio.txt', '')).status, 400);
+  assert.equal(fs.readdirSync(path.join(mundo.datos, 'adjuntos')).length, 2, 'quedaron restos');
+
+  cuentas.quitar('Beto');
+  assert.equal((await llamar(puerto, `/adjuntos/${archivo}`, { galleta })).status, 401);
+});
+
+test('cambiar la propia clave', { timeout: 40_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana');
+  const { puerto, claves } = mundo;
+  const { sesion } = await mundo.entrar('Ana');
+  const cambiar = (actual, nueva, quien = sesion) =>
+    llamar(puerto, '/clave', { sesion: quien, method: 'POST', body: JSON.stringify({ actual, nueva }) });
+
+  assert.equal((await cambiar(claves.Ana, 'una clave bien larga', null)).status, 401);
+  assert.equal((await cambiar(claves.Ana, 'corta')).status, 400);
+  assert.equal((await cambiar('no es', 'una clave bien larga')).status, 403);
+  const bien = await cambiar(claves.Ana, 'una clave bien larga');
+  assert.equal(bien.status, 200);
+  const nueva = (await bien.json()).sesion;
+
+  assert.equal((await llamar(puerto, '/plugins', { sesion })).status, 401, 'la sesión vieja sigue valiendo');
+  assert.equal((await llamar(puerto, '/plugins', { sesion: nueva })).status, 200);
+  assert.equal((await pedirIngreso(puerto, 'Ana', claves.Ana)).status, 401);
+  assert.equal((await pedirIngreso(puerto, 'Ana', 'una clave bien larga')).status, 200);
+
+  // También acá hay freno de intentos.
+  let ultimo;
+  for (let i = 0; i < 9; i++) ultimo = (await cambiar('no es', 'otra clave bien larga', nueva)).status;
+  assert.equal(ultimo, 429);
+});
+
+test('historial y plugins por la red', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana');
+  const { puerto, datos } = mundo;
+  const ana = await mundo.entrar('Ana');
+  const { sesion } = ana;
+  const id = crearNota(ana.doc, 'Con historia', 'primero');
+  const archivo = path.join(datos, 'notas', 'Con historia.md');
+  await hasta(() => fs.existsSync(archivo), 'no se guardó');
+
+  assert.equal((await llamar(puerto, `/historial/${id}`)).status, 401);
+  assert.equal((await llamar(puerto, `/historial/${id}`, { sesion, method: 'POST' })).status, 204);
+  textoDe(ana.doc, id).insert(0, 'segundo, antes del ');
+  const [version] = await (await llamar(puerto, `/historial/${id}`, { sesion })).json();
+  const { texto } = await (await llamar(puerto, `/historial/${id}/${version.momento}`, { sesion })).json();
+  assert.equal(texto, 'primero');
+  assert.equal((await llamar(puerto, `/historial/${'0'.repeat(20)}`, { sesion, method: 'POST' })).status, 404);
+  assert.equal((await llamar(puerto, '/historial/..%2f..', { sesion })).status, 404);
+
+  fs.writeFileSync(path.join(datos, 'plugins', 'hola.js'), 'export default () => {};\n');
+  fs.writeFileSync(path.join(datos, 'plugins', 'notas.txt'), 'no es un plugin');
+  assert.equal((await llamar(puerto, '/plugins')).status, 401);
+  assert.deepEqual(await (await llamar(puerto, '/plugins', { sesion })).json(), ['hola.js']);
+  const codigo = await llamar(puerto, '/plugins/hola.js', { sesion });
+  assert.match(codigo.headers.get('content-type'), /javascript/);
+  assert.equal((await llamar(puerto, '/plugins/notas.txt', { sesion })).status, 404);
+  assert.equal((await llamar(puerto, '/plugins/..%2fsecreto.txt', { sesion })).status, 404);
+});
+
+test('al importar de Obsidian vienen también las imágenes', { timeout: 30_000 }, async (t) => {
+  const datos = carpetaTemporal();
+  const importar = path.join(datos, 'importar');
+  fs.mkdirSync(path.join(importar, 'Ideas', 'img'), { recursive: true });
+  fs.writeFileSync(path.join(importar, 'Ideas', 'img', 'Foto uno.png'), 'png-1');
+  fs.writeFileSync(path.join(importar, 'presupuesto.pdf'), 'pdf');
+  fs.writeFileSync(path.join(importar, 'Ideas', 'Nota.md'),
+    '![[Foto uno.png|300]]\n![otra](img/Foto%20uno.png)\n[[presupuesto.pdf]]\n[[Otra nota]] ![web](https://x.test/a.png) ![[falta.png]]\n');
+  const puerto = puertoAlAzar();
+  const servidor = await prender(datos, puerto);
+  t.after(async () => {
+    await matar(servidor);
+    fs.rmSync(datos, { recursive: true, force: true });
+  });
+
+  const guardada = fs.readFileSync(path.join(datos, 'notas', 'Ideas', 'Nota.md'), 'utf8').split('\n');
+  const adjuntos = fs.readdirSync(path.join(datos, 'adjuntos'));
+  assert.equal(adjuntos.length, 2, 'la misma foto se copió dos veces');
+  assert.match(guardada[0], /^!\[Foto uno\.png\]\(adjuntos\/[a-f0-9]{12}-foto-uno\.png\)$/);
+  assert.match(guardada[1], /^!\[otra\]\(adjuntos\//);
+  assert.match(guardada[2], /^\[presupuesto\.pdf\]\(adjuntos\/[a-f0-9]{12}-presupuesto\.pdf\)$/);
+  assert.equal(guardada[3], '[[Otra nota]] ![web](https://x.test/a.png) ![[falta.png]]');
+
+  const buscar = () => 'aaaaaaaaaaaa-a.png';
+  const traer = (texto) => traerAdjuntos(texto, '.', buscar);
+  assert.equal(traer('[![logo](a.png)](https://x.test)'), '[![logo](adjuntos/aaaaaaaaaaaa-a.png)](https://x.test)');
+  assert.equal(traer('[[a.png|el plano firmado]]'), '[el plano firmado](adjuntos/aaaaaaaaaaaa-a.png)');
+  assert.equal(traer('| ![[a.png\\|300]] |'), '| ![a.png](adjuntos/aaaaaaaaaaaa-a.png) |');
+  assert.equal(traer('![x](a.png "título")'), '![x](adjuntos/aaaaaaaaaaaa-a.png)');
+  const codigo = 'Se escribe `![[a.png]]` así:\n```\n![x](a.png)\n```\n';
+  assert.equal(traer(codigo), codigo);
+});
+
+test('si el disco falla se avisa, y "guardado" significa escrito', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana');
+  const ana = await mundo.entrar('Ana');
+  const avisos = [];
+  ana.proveedor.on('stateless', ({ payload }) => avisos.push(payload));
+  const estado = path.join(mundo.datos, 'boveda.yjs');
+  const enDisco = () => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, fs.readFileSync(estado));
+    return leerNota(doc, 'Importante');
+  };
+
+  fs.mkdirSync(`${estado}.tmp`); // así no se puede escribir
+  crearNota(ana.doc, 'Importante', 'no perder');
+  await hasta(() => avisos.includes('sin-disco'), 'no avisó', 10);
+  avisos.length = 0;
+  ana.proveedor.sendStateless('guardar');
+  await hasta(() => avisos.length, 'no contestó');
+  assert.ok(!avisos.includes('guardado'));
+
+  fs.rmdirSync(`${estado}.tmp`);
+  avisos.length = 0;
+  ana.proveedor.sendStateless('guardar');
+  await hasta(() => avisos.includes('guardado'), 'no confirmó');
+  assert.ok(avisos.includes('disco-ok'));
+  assert.equal(enDisco(), 'no perder');
+});

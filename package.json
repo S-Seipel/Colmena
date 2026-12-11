@@ -1,0 +1,37 @@
+{
+  "name": "colmena",
+  "version": "0.4.0",
+  "description": "Notas en Markdown para equipos, en tiempo real. Autoalojado y de código abierto.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node servidor/index.js",
+    "test": "node --test",
+    "usuario": "node servidor/usuarios.js"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@hocuspocus/provider": "^4.10.0",
+    "@hocuspocus/server": "^4.10.0",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "markdown-it": "^15.0.3",
+    "y-codemirror.next": "^0.3.6",
+    "y-indexeddb": "^9.0.12",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
