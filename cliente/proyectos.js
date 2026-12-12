@@ -77,7 +77,10 @@ export function crearProyectos({ contenedor, abrirNota, verTablero, asignar, cel
     const foco = contenedor.contains(activo) ? activo.dataset.clave : null;
 
     if (!resumen.length) {
-      contenedor.replaceChildren(elemento('p', { className: 'vacia', textContent: 'Todavía no hay proyectos. Creá el primero con «Proyecto nuevo».' }));
+      contenedor.replaceChildren(elemento('div', { className: 'vacia' },
+        elemento('strong', { textContent: 'Todavía no hay proyectos' }),
+        elemento('span', { textContent: 'Un proyecto junta los servicios de un cliente, quién hace cada uno y sus tareas.' }),
+        elemento('span', { textContent: 'Creá el primero con «Proyecto nuevo», arriba a la derecha.' })));
       return;
     }
     const clientes = new Map();

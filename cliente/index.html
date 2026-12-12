@@ -171,6 +171,13 @@
         <label>Nombre del proyecto <input id="proyecto-nombre" maxlength="60" required autocomplete="off"></label>
         <fieldset id="proyecto-servicios">
           <legend>Servicios y quién los hace</legend>
+          <div id="servicios-plantilla"></div>
+          <div id="servicios-propios"></div>
+          <div class="fila-agregar">
+            <input id="servicio-nuevo" list="lista-servicios-nuevos" maxlength="60" placeholder="Agregar otro servicio…" aria-label="Nombre del servicio a agregar" autocomplete="off">
+            <datalist id="lista-servicios-nuevos"></datalist>
+            <button type="button" id="agregar-servicio">Agregar</button>
+          </div>
         </fieldset>
         <p id="proyecto-carpeta"></p>
       </div>

@@ -125,11 +125,29 @@ Un texto
   assert.equal(p.ficha, '');
 });
 
+test('un servicio que la plantilla no tiene se crea vacío, con su responsable', () => {
+  const plantilla = leerPlantilla(PLANTILLA_EJEMPLO);
+  const { carpeta, notas } = armarProyecto(plantilla, {
+    cliente: 'Aurora', nombre: 'Torre',
+    servicios: [{ nombre: 'Diseño' }, { nombre: ' Video  promocional: v2 ', responsable: 'Beto' }, { nombre: 'video promocional v2' }, { nombre: 'diseño' }],
+  });
+  const servicios = notas.filter((n) => n.rol === 'servicio');
+  assert.deepEqual(servicios.map((n) => n.ruta), [
+    `${carpeta}/Diseño/Ficha del servicio`, `${carpeta}/Video promocional v2/Ficha del servicio`]);
+  assert.equal(servicios[1].texto, '---\ntipo: servicio\nservicio: Video promocional v2\nresponsable: Beto\n---\n# Video promocional v2\n\n');
+  assert.equal(notas.filter((n) => n.rol === 'tarea' && /Video/.test(n.ruta)).length, 0);
+  assert.match(notas[0].texto, /\[\[[^\]]*Video promocional v2\/Ficha del servicio\|Video promocional v2\]\] — Beto/);
+  // Con una plantilla sin servicios también se puede crear un proyecto, solo con los propios.
+  const vacia = leerPlantilla('---\ntipo: plantilla\n---\n# Vacía\n');
+  assert.equal(armarProyecto(vacia, { cliente: 'A', nombre: 'B', servicios: [{ nombre: 'Landing' }] }).notas.length, 2);
+  assert.throws(() => armarProyecto(vacia, { cliente: 'A', nombre: 'B', servicios: [{ nombre: '   ' }] }), /al menos un servicio/);
+});
+
 test('armarProyecto arma la carpeta, las fichas y las tareas con su responsable y su estado', () => {
   const plantilla = leerPlantilla(PLANTILLA_EJEMPLO);
   const { carpeta, notas } = armarProyecto(plantilla, {
     cliente: ' Aurora / Desarrollos ', nombre: 'Torre: Costanera',
-    servicios: [{ nombre: 'desarrollo', responsable: 'Beto' }, { nombre: 'Diseño', responsable: 'Ana' }, { nombre: 'No existe' }],
+    servicios: [{ nombre: 'desarrollo', responsable: 'Beto' }, { nombre: 'Diseño', responsable: 'Ana' }, { nombre: '  ' }],
   });
   assert.equal(carpeta, 'Clientes/Aurora - Desarrollos/Torre Costanera');
   assert.deepEqual(notas.map((n) => n.rol), ['ficha', 'servicio', 'tarea', 'tarea', 'tarea', 'tarea', 'servicio', 'tarea', 'tarea', 'tarea']);

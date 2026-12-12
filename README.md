@@ -174,6 +174,7 @@ Clientes/
 - **Esperando al cliente** es un estado más: sirve para lo que no avanza hasta que el cliente mande algo (logo, planos, un visto bueno).
 - Un proyecto es cualquier carpeta que tenga una nota con `tipo: proyecto`. Las tareas que están dentro pertenecen a ese proyecto, y a un servicio según su campo `servicio:`. Un servicio es una subcarpeta con una nota `Ficha del servicio` (`tipo: servicio`); si abrís una nota dentro de ella y tocás **Hacer tarea**, el servicio y el responsable ya vienen puestos.
 - **Proyecto nuevo** (dentro de Proyectos) crea todo junto: la ficha, los servicios que elijas con su responsable y sus tareas. Se arma desde una **plantilla**, y cada persona del equipo ve el proyecto aparecer en el momento.
+- Los servicios de la plantilla se tildan o destildan, y abajo podés **agregar otros** a mano (el campo sugiere los que ya usaste en otros proyectos). Uno agregado a mano nace sin tareas: las creás después desde su carril del tablero.
 
 Una plantilla es una nota con `tipo: plantilla`. Si no hay ninguna, el botón ofrece crear una de ejemplo en `Plantillas/Proyecto de cliente`; editala o copiala para hacer otras (si hay más de una, el diálogo pide elegir). Formato:
 
@@ -312,9 +313,9 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` y corré:
 
 ```
-git commit -am "Versión 0.5.0"
-git tag v0.5.0
-git push origin main v0.5.0
+git commit -am "Versión 0.5.1"
+git tag v0.5.1
+git push origin main v0.5.1
 ```
 
 Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.

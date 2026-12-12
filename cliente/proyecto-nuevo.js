@@ -1,5 +1,6 @@
 // El diálogo "Proyecto nuevo": se elige la plantilla, el cliente, el nombre y qué servicios lleva
 // (con quién los hace), y se crea la carpeta con su ficha, sus servicios y sus tareas.
+// Los servicios de la plantilla se tildan o destildan; además se pueden agregar otros a mano.
 import { crearNota } from '../compartido/boveda.js';
 import { PLANTILLA_EJEMPLO, RUTA_PLANTILLA_EJEMPLO, crearProyecto, plantillasDe } from '../compartido/plantillas.js';
 import { leerBoveda, tramo } from '../compartido/proyectos.js';
@@ -14,33 +15,76 @@ export function prepararProyectoNuevo({ doc, equipo, alCrear, avisar }) {
 
   const plantillaElegida = () => plantillas.find((p) => p.id === $('#proyecto-plantilla').value) ?? plantillas[0];
 
+  // Una fila: casilla, nombre y quién lo hace. "quitar" solo en los que se agregaron a mano.
+  function filaDeServicio(nombre, { marcado, responsable = '', quitar = false }) {
+    const nombres = equipo();
+    const marca = elemento('input', { type: 'checkbox', checked: marcado });
+    const selector = elemento('select', {}, elemento('option', { value: '', textContent: 'Sin asignar' }),
+      ...nombres.map((n) => elemento('option', { value: n, textContent: n })));
+    selector.value = nombres.find((n) => plano(n) === plano(responsable)) ?? '';
+    selector.disabled = !marcado;
+    selector.setAttribute('aria-label', `Responsable de ${nombre}`);
+    marca.onchange = () => { selector.disabled = !marca.checked; };
+    const fila = elemento('div', { className: 'fila-servicio' }, elemento('label', {}, marca, nombre), selector);
+    if (quitar) {
+      fila.classList.add('propio');
+      fila.append(elemento('button', {
+        type: 'button', className: 'quitar', textContent: '×', title: 'Quitar este servicio', ariaLabel: `Quitar ${nombre}`,
+        onclick: () => { fila.remove(); $('#servicio-nuevo').focus(); },
+      }));
+    }
+    fila.dataset.servicio = nombre;
+    return fila;
+  }
+
+  const filas = () => [...$('#proyecto-servicios').querySelectorAll('.fila-servicio')];
+  const yaEsta = (nombre) => filas().find((fila) => plano(fila.dataset.servicio) === plano(nombre));
+
   function pintarServicios() {
     const { plantilla, nombre } = plantillaElegida();
-    const caja = $('#proyecto-servicios');
     $('#error-proyecto').textContent = '';
+    const delaPlantilla = $('#servicios-plantilla');
     if (!plantilla.servicios.length) {
-      caja.replaceChildren(elemento('legend', { textContent: 'Servicios y quién los hace' }),
-        elemento('p', { textContent: `La plantilla «${nombre}» no tiene servicios. Agregale títulos como «## Servicio: Landing».` }));
-      $('#crear-proyecto').disabled = true;
-      return;
+      delaPlantilla.replaceChildren(elemento('p', { className: 'ayuda',
+        textContent: `La plantilla «${nombre}» no tiene servicios. Agregá los de este proyecto acá abajo.` }));
+    } else {
+      delaPlantilla.replaceChildren(...plantilla.servicios.map((s) =>
+        filaDeServicio(s.nombre, { marcado: !s.opcional, responsable: s.responsable })));
     }
-    $('#crear-proyecto').disabled = false;
-    const nombres = equipo();
-    caja.replaceChildren(
-      elemento('legend', { textContent: 'Servicios y quién los hace' }),
-      ...plantilla.servicios.map((s, i) => {
-        const marca = elemento('input', { type: 'checkbox', id: `servicio-${i}`, checked: !s.opcional });
-        const selector = elemento('select', {}, elemento('option', { value: '', textContent: 'Sin asignar' }),
-          ...nombres.map((n) => elemento('option', { value: n, textContent: n })));
-        selector.value = nombres.find((n) => plano(n) === plano(s.responsable)) ?? '';
-        selector.disabled = !marca.checked;
-        selector.setAttribute('aria-label', `Responsable de ${s.nombre}`);
-        marca.onchange = () => { selector.disabled = !marca.checked; };
-        const fila = elemento('div', { className: 'fila-servicio' },
-          elemento('label', { htmlFor: marca.id }, marca, s.nombre), selector);
-        fila.dataset.servicio = s.nombre;
-        return fila;
-      }));
+    // Un servicio agregado a mano que la plantilla nueva también trae pasa a ser el de la plantilla.
+    for (const fila of [...$('#servicios-propios').children]) {
+      const repetido = [...delaPlantilla.children].find((f) => f.dataset.servicio && plano(f.dataset.servicio) === plano(fila.dataset.servicio));
+      if (repetido) {
+        repetido.querySelector('input').checked = true;
+        repetido.querySelector('select').disabled = false;
+        repetido.querySelector('select').value = fila.querySelector('select').value;
+        fila.remove();
+      }
+    }
+    // Sugerencias: los servicios que ya se usaron en otros proyectos y todavía no están en la lista.
+    const usados = new Set(filas().map((f) => plano(f.dataset.servicio)));
+    const conocidos = new Map();
+    for (const s of leerBoveda(doc()).servicios) if (!usados.has(plano(s.nombre))) conocidos.set(plano(s.nombre), s.nombre);
+    $('#lista-servicios-nuevos').replaceChildren(...[...conocidos.values()].map((n) => elemento('option', { value: n })));
+  }
+
+  function agregarServicio() {
+    const campo = $('#servicio-nuevo');
+    const escrito = campo.value.replace(/\s+/g, ' ').trim();
+    if (!escrito) { campo.focus(); return; }
+    const nombre = tramo(escrito);
+    const existente = yaEsta(nombre);
+    if (existente) {
+      // Ya estaba: se lo tilda en vez de duplicarlo.
+      existente.querySelector('input').checked = true;
+      existente.querySelector('select').disabled = false;
+      $('#error-proyecto').textContent = `«${existente.dataset.servicio}» ya está en la lista; lo dejé tildado.`;
+    } else {
+      $('#error-proyecto').textContent = '';
+      $('#servicios-propios').append(filaDeServicio(nombre, { marcado: true, quitar: true }));
+    }
+    campo.value = '';
+    campo.focus();
   }
 
   function pintarCarpeta() {
@@ -65,6 +109,11 @@ export function prepararProyectoNuevo({ doc, equipo, alCrear, avisar }) {
   }
 
   $('#proyecto-plantilla').onchange = pintarServicios;
+  $('#agregar-servicio').onclick = agregarServicio;
+  // Enter en el campo agrega el servicio; no crea el proyecto.
+  $('#servicio-nuevo').onkeydown = (evento) => {
+    if (evento.key === 'Enter') { evento.preventDefault(); agregarServicio(); }
+  };
   $('#proyecto-cliente').oninput = pintarCarpeta;
   $('#proyecto-nombre').oninput = pintarCarpeta;
 
@@ -78,7 +127,9 @@ export function prepararProyectoNuevo({ doc, equipo, alCrear, avisar }) {
     evento.preventDefault();
     const elegida = plantillaElegida();
     if (!elegida) return;
-    const servicios = [...$('#proyecto-servicios').querySelectorAll('.fila-servicio')]
+    const escritoSinAgregar = $('#servicio-nuevo').value.trim();
+    if (escritoSinAgregar) agregarServicio();   // lo que quedó escrito sin tocar «Agregar» también cuenta
+    const servicios = filas()
       .filter((fila) => fila.querySelector('input').checked)
       .map((fila) => ({ nombre: fila.dataset.servicio, responsable: fila.querySelector('select').value }));
     // Un cliente que ya existe se escribe como estaba ("aurora" y "Aurora" son el mismo): así no se parten sus proyectos.
@@ -98,6 +149,7 @@ export function prepararProyectoNuevo({ doc, equipo, alCrear, avisar }) {
   return {
     mostrar() {
       formulario.reset();
+      $('#servicios-propios').replaceChildren();
       pintar();
       dialogo.showModal();
       ($('#proyecto-sin-plantilla').hidden ? $('#proyecto-cliente') : $('#crear-plantilla')).focus();

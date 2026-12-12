@@ -102,10 +102,15 @@ export function armarProyecto(plantilla, { cliente, nombre, servicios, base = 'C
   if (!elNombre) throw new Error('Falta el nombre del proyecto.');
   const carpeta = `${limpiarRuta(base)}/${tramo(elCliente)}/${tramo(elNombre)}`;
 
+  // Un servicio que la plantilla no define (uno que se agregó a mano) se crea igual, vacío: sin tareas hasta que alguien las cree.
   const elegidos = [];
   for (const pedido of servicios ?? []) {
-    const definido = plantilla.servicios.find((s) => plano(s.nombre) === plano(pedido.nombre));
-    if (definido && !elegidos.some((e) => e.definido === definido)) {
+    const escrito = String(pedido.nombre ?? '').replace(/\s+/g, ' ').trim();
+    if (!escrito) continue;
+    const nombreServicio = tramo(escrito);
+    const definido = plantilla.servicios.find((s) => plano(s.nombre) === plano(nombreServicio))
+      ?? { nombre: nombreServicio, descripcion: '', tareas: [], opcional: false };
+    if (!elegidos.some((e) => plano(e.definido.nombre) === plano(definido.nombre))) {
       elegidos.push({ definido, responsable: String(pedido.responsable ?? '').trim() });
     }
   }
