@@ -35,7 +35,10 @@
       <input id="buscar" type="search" placeholder="Buscar (Ctrl+K)" aria-label="Buscar en las notas">
       <div class="acciones">
         <button id="nueva" class="principal">Nota nueva</button>
+      </div>
+      <div class="vistas">
         <button id="ver-tablero" class="texto">Tablero</button>
+        <button id="ver-proyectos" class="texto">Proyectos</button>
         <button id="ver-grafo" class="texto">Grafo</button>
       </div>
       <div id="plugins" aria-label="Plugins"></div>
@@ -70,6 +73,8 @@
       <div id="barra-tarea" role="group" aria-label="Datos de la tarea" hidden>
         <label>Estado <select id="tarea-estado"></select></label>
         <label>Responsable <select id="tarea-responsable"></select></label>
+        <label>Servicio <input id="tarea-servicio" list="lista-servicios" maxlength="60" autocomplete="off"></label>
+        <datalist id="lista-servicios"></datalist>
         <label>Vence <input id="tarea-vence" type="date"></label>
         <button id="quitar-tarea" class="texto" title="Saca estado, responsable y fecha. La nota queda como estaba">Dejar de ser tarea</button>
       </div>
@@ -131,10 +136,50 @@
   <dialog id="dialogo-tablero" class="grande">
     <header>
       <h2>Tablero</h2>
+      <label>Proyecto <select id="tablero-proyecto"></select></label>
+      <label>Agrupar <select id="tablero-agrupar">
+        <option value="nada">Sin agrupar</option>
+        <option value="servicio">Por servicio</option>
+        <option value="persona">Por persona</option>
+      </select></label>
       <label class="casilla"><input id="tablero-mias" type="checkbox"> Solo mis tareas</label>
       <button class="texto" data-cerrar>Cerrar</button>
     </header>
     <div id="tablero"></div>
+  </dialog>
+
+  <dialog id="dialogo-proyectos" class="grande">
+    <header>
+      <h2>Proyectos</h2>
+      <button id="proyecto-nuevo" class="principal">Proyecto nuevo</button>
+      <button class="texto" data-cerrar>Cerrar</button>
+    </header>
+    <div id="proyectos"></div>
+  </dialog>
+
+  <dialog id="dialogo-proyecto-nuevo">
+    <form id="form-proyecto">
+      <h2>Proyecto nuevo</h2>
+      <div id="proyecto-sin-plantilla" hidden>
+        <p>Todavía no hay una plantilla. Es una nota que dice qué servicios tiene un proyecto y qué tareas lleva cada uno. Podés empezar con una de ejemplo y editarla después.</p>
+        <button type="button" id="crear-plantilla" class="principal">Crear la plantilla de ejemplo</button>
+      </div>
+      <div id="proyecto-campos">
+        <label id="fila-plantilla">Plantilla <select id="proyecto-plantilla"></select></label>
+        <label>Cliente <input id="proyecto-cliente" list="lista-clientes" maxlength="60" required autocomplete="off"></label>
+        <datalist id="lista-clientes"></datalist>
+        <label>Nombre del proyecto <input id="proyecto-nombre" maxlength="60" required autocomplete="off"></label>
+        <fieldset id="proyecto-servicios">
+          <legend>Servicios y quién los hace</legend>
+        </fieldset>
+        <p id="proyecto-carpeta"></p>
+      </div>
+      <p id="error-proyecto" role="alert"></p>
+      <div class="botones">
+        <button id="crear-proyecto" class="principal">Crear proyecto</button>
+        <button type="button" class="texto" data-cerrar>Cancelar</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="dialogo-grafo" class="grande">

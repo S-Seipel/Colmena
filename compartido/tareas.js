@@ -4,30 +4,34 @@
 //   tipo: tarea
 //   estado: en curso
 //   responsable: Ana
+//   servicio: Landing
 //   vence: 2026-12-20
 //   ---
 //   # Preparar la demo
 //
 // Así sigue siendo un .md que Obsidian entiende, y el tablero no necesita nada
 // aparte: lee estos campos de las notas, que ya están en el documento compartido.
-import { listarNotas } from './boveda.js';
 
 export const ESTADOS = Object.freeze([
   { id: 'por hacer', nombre: 'Por hacer' },
   { id: 'en curso', nombre: 'En curso' },
+  { id: 'esperando cliente', nombre: 'Esperando al cliente' },
   { id: 'hecho', nombre: 'Hecho' },
 ]);
 
-const CLAVES = ['tipo', 'estado', 'responsable', 'vence'];
+const CLAVES = ['tipo', 'estado', 'responsable', 'servicio', 'vence'];
 const ENCABEZADO = /^---\n([\s\S]*?)\n---(?=\n|$)/; // el mismo que ya oculta la vista
 
-const plano = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const plano = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-/** Acepta variantes ("Hecha", "en progreso") y deja siempre uno de los tres estados. */
+/** Acepta variantes ("Hecha", "en progreso", "esperando") y deja siempre uno de los cuatro estados. */
 export function normalizarEstado(valor) {
   const v = plano(valor ?? '');
   if (['hecho', 'hecha', 'listo', 'lista', 'terminado', 'terminada', 'completado', 'completada', 'done'].includes(v)) return 'hecho';
   if (['en curso', 'en progreso', 'haciendo', 'doing'].includes(v)) return 'en curso';
+  if (['esperando cliente', 'esperando al cliente', 'esperando', 'esperando respuesta', 'en espera', 'bloqueado', 'bloqueada'].includes(v)) {
+    return 'esperando cliente';
+  }
   return 'por hacer';
 }
 
@@ -51,7 +55,7 @@ function leerValor(crudo) {
 }
 
 // Un nombre con ":" o "#" rompería el encabezado: se escribe entre comillas.
-const escribirValor = (valor) => (/[:#"'[\]{}&*!|>%@`,]|^\s|\s$/.test(valor) ? JSON.stringify(valor) : valor);
+export const escribirValor = (valor) => (/[:#"'[\]{}&*!|>%@`,]|^\s|\s$/.test(valor) ? JSON.stringify(valor) : valor);
 
 function camposDe(cuerpo) {
   const campos = new Map();
@@ -63,32 +67,25 @@ function camposDe(cuerpo) {
   return campos;
 }
 
-/** { estado, responsable, vence } si el texto es una tarea; null si no. */
-export function leerTarea(texto) {
+/** Los campos del encabezado como un Map (claves en minúscula), o null si la nota no tiene encabezado. */
+export function camposDelEncabezado(texto) {
   const m = ENCABEZADO.exec(texto);
-  if (!m) return null;
-  const campos = camposDe(m[1]);
-  if (plano(campos.get('tipo') ?? '') !== 'tarea') return null;
+  return m ? camposDe(m[1]) : null;
+}
+
+/** La tarea que describen esos campos: { estado, responsable, servicio, vence }; null si no es una tarea. */
+export function tareaDeCampos(campos) {
+  if (!campos || plano(campos.get('tipo') ?? '') !== 'tarea') return null;
   return {
     estado: normalizarEstado(campos.get('estado')),
-    responsable: campos.get('responsable') ?? '',
+    responsable: (campos.get('responsable') ?? '').trim(),
+    servicio: (campos.get('servicio') ?? '').trim(),
     vence: fechaValida(campos.get('vence')),
   };
 }
 
-const porVencimiento = (a, b) =>
-  (a.vence || '9999').localeCompare(b.vence || '9999') || a.ruta.localeCompare(b.ruta, 'es', { numeric: true });
-
-/** Las tareas vivas del equipo, agrupadas por estado y ordenadas por fecha. */
-export function tareasPorEstado(doc) {
-  const columnas = new Map(ESTADOS.map((e) => [e.id, []]));
-  for (const nota of listarNotas(doc)) {
-    const tarea = leerTarea(nota.texto.toString());
-    if (tarea) columnas.get(tarea.estado).push({ id: nota.id, ruta: nota.ruta, ...tarea });
-  }
-  for (const lista of columnas.values()) lista.sort(porVencimiento);
-  return columnas;
-}
+/** { estado, responsable, servicio, vence } si el texto es una tarea; null si no. */
+export const leerTarea = (texto) => tareaDeCampos(camposDelEncabezado(texto));
 
 // --- Escribir ----------------------------------------------------------------
 
@@ -149,20 +146,21 @@ function ponerCampoEn(ytexto, clave, valor) {
   }
 }
 
-/** Cambia un campo ("estado", "responsable" o "vence") de una tarea. */
+/** Cambia un campo ("estado", "responsable", "servicio" o "vence") del encabezado de una nota. */
 export function ponerCampo(ytexto, clave, valor) {
-  if (!['estado', 'responsable', 'vence'].includes(clave)) throw new Error(`Campo desconocido: ${clave}`);
+  if (!['estado', 'responsable', 'servicio', 'vence'].includes(clave)) throw new Error(`Campo desconocido: ${clave}`);
   const limpio = clave === 'estado' ? normalizarEstado(valor) : clave === 'vence' ? fechaValida(valor) : String(valor ?? '').trim();
   ytexto.doc.transact(() => ponerCampoEn(ytexto, clave, limpio));
 }
 
 /** Convierte una nota en tarea. No cambia nada si ya lo es. */
-export function hacerTarea(ytexto, { estado = 'por hacer', responsable = '', vence = '' } = {}) {
+export function hacerTarea(ytexto, { estado = 'por hacer', responsable = '', servicio = '', vence = '' } = {}) {
   if (leerTarea(ytexto.toString())) return;
   ytexto.doc.transact(() => {
     ponerCampoEn(ytexto, 'tipo', 'tarea');
     ponerCampoEn(ytexto, 'estado', normalizarEstado(estado));
     if (responsable) ponerCampoEn(ytexto, 'responsable', responsable);
+    if (servicio.trim()) ponerCampoEn(ytexto, 'servicio', servicio.trim());
     if (fechaValida(vence)) ponerCampoEn(ytexto, 'vence', vence);
   });
 }
@@ -180,9 +178,10 @@ export function quitarTarea(ytexto) {
 }
 
 /** El texto de una tarea nueva. */
-export function textoDeTarea(titulo, { estado = 'por hacer', responsable = '', vence = '' } = {}) {
+export function textoDeTarea(titulo, { estado = 'por hacer', responsable = '', servicio = '', vence = '' } = {}) {
   const lineas = ['tipo: tarea', `estado: ${normalizarEstado(estado)}`];
   if (responsable) lineas.push(`responsable: ${escribirValor(responsable)}`);
+  if (servicio.trim()) lineas.push(`servicio: ${escribirValor(servicio.trim())}`);
   if (fechaValida(vence)) lineas.push(`vence: ${vence}`);
   return `---\n${lineas.join('\n')}\n---\n# ${titulo}\n\n`;
 }

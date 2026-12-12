@@ -6,7 +6,8 @@ import {
   renombrarNota, resolverEnlace, notasQueEnlazan,
 } from '../compartido/boveda.js';
 import { nombreDe, carpetaDe, limpiarRuta } from '../compartido/rutas.js';
-import { ESTADOS, hacerTarea, leerTarea, ponerCampo, quitarTarea, tareasPorEstado, textoDeTarea } from '../compartido/tareas.js';
+import { ESTADOS, hacerTarea, leerTarea, plano as claveDe, ponerCampo, quitarTarea, textoDeTarea } from '../compartido/tareas.js';
+import { asignarServicio, contextoDeRuta, leerBoveda, resumenDeProyectos, responsableDeServicio, tramo } from '../compartido/proyectos.js';
 import { crearEditor } from './editor.js';
 import { aHtml, tildarTarea } from './vista.js';
 import { $, elemento, avisar } from './ui.js';
@@ -14,7 +15,9 @@ import { pedir, usarSesion } from './api.js';
 import { adjuntar } from './adjuntos.js';
 import { mostrarHistorial } from './historial.js';
 import { mostrarGrafo, prepararGrafo } from './grafo.js';
-import { crearTablero } from './tablero.js';
+import { crearTablero, hoy } from './tablero.js';
+import { crearProyectos } from './proyectos.js';
+import { prepararProyectoNuevo } from './proyecto-nuevo.js';
 import { cargarPlugins } from './plugins.js';
 const COLORES = ['#c2410c', '#0f766e', '#6d28d9', '#be185d', '#1d4ed8', '#4d7c0f', '#a16207', '#475569'];
 
@@ -278,6 +281,7 @@ function refrescar() {
   pintarArbol();
   pintarNota();
   pintarTablero();
+  pintarProyectos();
 }
 
 function pintarNota() {
@@ -353,6 +357,7 @@ function pintarBarraTarea(nota, borrada) {
     ...nombres.map((n) => elemento('option', { value: n, textContent: n })),
   );
   $('#tarea-responsable').value = tarea.responsable;
+  $('#tarea-servicio').value = tarea.servicio;
   $('#tarea-vence').value = tarea.vence;
 }
 
@@ -361,14 +366,40 @@ const textoAbierto = () => {
   return nota && !nota.get('borrada') ? nota.get('texto') : null;
 };
 
+// Lo que el tablero está mostrando: un proyecto (su carpeta) o todos, y cómo se agrupa.
+let firmaProyectos = '';
+const proyectoDelTablero = () => $('#tablero-proyecto').value;
+
+function pintarSelectorDeProyectos(proyectos) {
+  const firma = JSON.stringify(proyectos.map((p) => [p.carpeta, p.cliente, p.nombre]));
+  if (firma === firmaProyectos) return;
+  firmaProyectos = firma;
+  const actual = $('#tablero-proyecto').value;
+  $('#tablero-proyecto').replaceChildren(
+    elemento('option', { value: '', textContent: 'Todos' }),
+    ...proyectos.map((p) => elemento('option', { value: p.carpeta, textContent: p.cliente ? `${p.cliente} · ${p.nombre}` : p.nombre })));
+  $('#tablero-proyecto').value = proyectos.some((p) => p.carpeta === actual) ? actual : '';
+}
+
 function pintarTablero() {
   if (!$('#dialogo-tablero').open) return;
-  const columnas = tareasPorEstado(doc);
+  const boveda = leerBoveda(doc);
+  pintarSelectorDeProyectos(boveda.proyectos);
+  const proyecto = proyectoDelTablero();
+  const agrupar = $('#tablero-agrupar').value;
+  let tareas = proyecto ? boveda.tareas.filter((t) => t.proyecto === proyecto) : boveda.tareas;
   if ($('#tablero-mias').checked) {
     const yo = $('#mi-nombre').textContent.toLowerCase();
-    for (const [estado, lista] of columnas) columnas.set(estado, lista.filter((t) => t.responsable.toLowerCase() === yo));
+    tareas = tareas.filter((t) => t.responsable.toLowerCase() === yo);
   }
-  tablero.pintar(columnas);
+  // Mirando un proyecto agrupado por servicio, todos sus servicios tienen carril aunque todavía no tengan tareas.
+  const extras = agrupar === 'servicio' && proyecto ? boveda.servicios.filter((s) => s.proyecto === proyecto).map((s) => s.nombre) : [];
+  tablero.pintar({ tareas, agrupar, proyectoFijo: Boolean(proyecto), extras });
+}
+
+function pintarProyectos() {
+  if (!$('#dialogo-proyectos').open) return;
+  proyectos.pintar(resumenDeProyectos(leerBoveda(doc), hoy()), equipo);
 }
 
 // El mismo color que le toca a esa persona entre quienes están conectados (salvo choques).
@@ -390,12 +421,42 @@ const tablero = crearTablero({
     const nota = notaDe(doc, id);
     if (nota && !nota.get('borrada')) ponerCampo(nota.get('texto'), 'estado', estado);
   },
-  crear(titulo, estado) {
+  crear(titulo, estado, carril) {
     const limpio = titulo.replace(/[\\/]+/g, '-').trim(); // sin barras: no se arman carpetas por error
-    // Con "solo mis tareas" prendido, la tarea nueva se asigna a quien la crea: si no, no la vería.
-    const responsable = $('#tablero-mias').checked ? $('#mi-nombre').textContent : '';
-    crearNota(doc, `Tareas/${limpio}`, textoDeTarea(limpio, { estado, responsable }));
+    const proyecto = proyectoDelTablero();
+    const servicio = carril?.servicio ?? '';
+    // Con "solo mis tareas" prendido, la tarea nueva es de quien la crea: si no, no la vería.
+    // Si no, es de la persona del carril o, en un servicio, de quien lo tiene a cargo.
+    const mias = $('#tablero-mias').checked;
+    const responsable = mias ? $('#mi-nombre').textContent
+      : carril?.responsable ?? (servicio && proyecto ? responsableDeServicio(leerBoveda(doc), proyecto, servicio) : '');
+    const carpeta = proyecto ? (servicio ? `${proyecto}/${tramo(servicio)}` : proyecto) : 'Tareas';
+    crearNota(doc, `${carpeta}/${limpio}`, textoDeTarea(limpio, { estado, responsable, servicio }));
   },
+});
+
+const proyectos = crearProyectos({
+  contenedor: $('#proyectos'),
+  celda,
+  colorDe: colorDeNombre,
+  abrirNota(id) {
+    $('#dialogo-proyectos').close();
+    abrir(id);
+  },
+  verTablero(carpeta, servicio) {
+    $('#dialogo-proyectos').close();
+    abrirTablero({ proyecto: carpeta, agrupar: 'servicio', servicio });
+  },
+  asignar(carpeta, servicio, nombre) {
+    asignarServicio(doc, { proyecto: carpeta, servicio, responsable: nombre });
+  },
+});
+
+const proyectoNuevo = prepararProyectoNuevo({
+  doc: () => doc,
+  equipo: () => equipo,
+  avisar,
+  alCrear: ({ carpeta, cantidad }) => avisar(`Proyecto creado en ${carpeta} (${cantidad} notas).`),
 });
 
 function pintarContenido(html, ruta, nota) {
@@ -660,25 +721,69 @@ const cambiarCampo = (clave) => (evento) => {
 $('#tarea-estado').onchange = cambiarCampo('estado');
 $('#tarea-responsable').onchange = cambiarCampo('responsable');
 $('#tarea-vence').onchange = cambiarCampo('vence');
+$('#tarea-servicio').onchange = cambiarCampo('servicio');
+// Los servicios que ya existen se ofrecen al tocar el campo (así no se recorren todas las notas a cada tecla).
+$('#tarea-servicio').onfocus = () => {
+  const nombres = new Map();
+  for (const t of leerBoveda(doc).tareas) if (t.servicio) nombres.set(claveDe(t.servicio), t.servicio);
+  $('#lista-servicios').replaceChildren(...[...nombres.values()].sort((a, b) => a.localeCompare(b, 'es')).map((n) => elemento('option', { value: n })));
+};
 $('#hacer-tarea').onclick = () => {
   const texto = textoAbierto();
-  if (texto) hacerTarea(texto);
+  if (!texto) return;
+  // Una nota dentro de la carpeta de un servicio de un proyecto ya es de ese servicio y de quien lo tiene.
+  const { servicio, responsable } = contextoDeRuta(leerBoveda(doc), notaDe(doc, abierta).get('ruta'));
+  hacerTarea(texto, { servicio, responsable });
 };
 $('#quitar-tarea').onclick = () => {
   const texto = textoAbierto();
   if (texto) quitarTarea(texto);
 };
 
-$('#ver-tablero').onclick = () => {
+/** Abre el tablero. Con { proyecto, agrupar, servicio } lo deja mirando eso; si no, como lo dejaste la última vez. */
+function abrirTablero({ proyecto, agrupar, servicio } = {}) {
   cerrarLateral();
   $('#tablero-mias').checked = leer('colmena-tablero-mias') === '1';
+  $('#tablero-agrupar').value = agrupar ?? leer('colmena-tablero-agrupar') ?? 'nada';
+  if (!$('#tablero-agrupar').value) $('#tablero-agrupar').value = 'nada';
+  firmaProyectos = '';
+  $('#tablero-proyecto').replaceChildren(elemento('option', { value: '', textContent: 'Todos' }));
   $('#dialogo-tablero').showModal();
+  // El proyecto se elige después de que el selector tenga sus opciones.
+  pintarSelectorDeProyectos(leerBoveda(doc).proyectos);
+  $('#tablero-proyecto').value = proyecto ?? leer('colmena-tablero-proyecto') ?? '';
+  if (!$('#tablero-proyecto').value) $('#tablero-proyecto').value = '';
   pintarTablero();
+  $('#tablero').scrollTo(0, 0);
   cargarEquipo();
-};
+  if (servicio) {
+    const clave = claveDe(servicio);
+    [...$('#tablero').querySelectorAll('.carril')].find((c) => c.dataset.clave === clave)?.scrollIntoView({ block: 'start' });
+  }
+}
+$('#ver-tablero').onclick = () => abrirTablero();
 $('#tablero-mias').onchange = (evento) => {
   anotar('colmena-tablero-mias', evento.target.checked ? '1' : null);
   pintarTablero();
+};
+$('#tablero-agrupar').onchange = (evento) => {
+  anotar('colmena-tablero-agrupar', evento.target.value === 'nada' ? null : evento.target.value);
+  pintarTablero();
+};
+$('#tablero-proyecto').onchange = (evento) => {
+  anotar('colmena-tablero-proyecto', evento.target.value || null);
+  pintarTablero();
+};
+
+$('#ver-proyectos').onclick = () => {
+  cerrarLateral();
+  $('#dialogo-proyectos').showModal();
+  pintarProyectos();
+  cargarEquipo();
+};
+$('#proyecto-nuevo').onclick = async () => {
+  await cargarEquipo();
+  proyectoNuevo.mostrar();
 };
 
 prepararGrafo();

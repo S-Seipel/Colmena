@@ -129,12 +129,13 @@ Cerrá Colmena y la app, y copiá **el contenido** de tu carpeta `datos` a la ca
 
 ## Tareas y tablero
 
-Cualquier nota puede ser una tarea: abrila y tocá **Hacer tarea**. Arriba aparece una barra con **Estado** (Por hacer, En curso, Hecho), **Responsable** (la lista sale de las cuentas del equipo) y **Vence**. **Dejar de ser tarea** la deja como estaba.
+Cualquier nota puede ser una tarea: abrila y tocá **Hacer tarea**. Arriba aparece una barra con **Estado** (Por hacer, En curso, Esperando al cliente, Hecho), **Responsable** (la lista sale de las cuentas del equipo), **Servicio** y **Vence**. **Dejar de ser tarea** la deja como estaba.
 
-El botón **Tablero**, a la izquierda, junta todas las tareas en columnas por estado:
+El botón **Tablero**, a la izquierda, junta las tareas en columnas por estado. Arriba elegís el **Proyecto** (o Todos) y cómo **Agrupar** (sin agrupar, por servicio o por persona):
 
 - Arrastrá una tarjeta a otra columna para cambiarle el estado. En el celular y con teclado están los botones ‹ y › de cada tarjeta.
-- Escribí un título en **Añadir tarea…** de una columna para crear una (queda en la carpeta `Tareas/`).
+- Escribí un título en **Añadir tarea…** de una columna para crear una (queda en la carpeta `Tareas/`, o dentro del proyecto y servicio si estás mirando uno).
+- Agrupado por servicio o por persona, cada fila es un carril con sus cuatro columnas; arrastrar solo cambia el estado, no de quién es la tarea.
 - **Solo mis tareas** muestra únicamente las asignadas a vos. Con eso prendido, las tareas nuevas quedan a tu nombre.
 - Dentro de cada columna van primero las que vencen antes. Las que ya pasaron de fecha y no están hechas dicen **Venció**.
 - Todos ven los cambios al instante, igual que en las notas.
@@ -146,12 +147,66 @@ Una tarea es una nota común con un encabezado al principio, así que sigue sien
 tipo: tarea
 estado: en curso
 responsable: Ana
+servicio: Diseño
 vence: 2026-12-20
 ---
 # Preparar la demo
 ```
 
-Podés escribirlo a mano. Los estados que reconoce son `por hacer`, `en curso` y `hecho` (y variantes como `hecha` o `en progreso`); la fecha va como `AAAA-MM-DD`. Si dos personas le cambian el estado a la vez, todos ven el mismo y el siguiente cambio lo ordena. Un encabezado que ya tenías (por ejemplo `tags:`) se conserva.
+Podés escribirlo a mano. Los estados que reconoce son `por hacer`, `en curso`, `esperando cliente` y `hecho` (y variantes como `hecha`, `en progreso` o `en espera`); la fecha va como `AAAA-MM-DD`. Si dos personas le cambian el estado a la vez, todos ven el mismo y el siguiente cambio lo ordena. Un encabezado que ya tenías (por ejemplo `tags:`) se conserva.
+
+## Proyectos, servicios y plantillas
+
+Para trabajar con clientes que contratan varios servicios, Colmena usa carpetas y notas comunes. Nada de esto es una base aparte, así que todo sigue siendo `.md`:
+
+```
+Clientes/
+  Aurora Desarrollos/            ← cliente
+    Torre Costanera/             ← proyecto (tiene una nota «Ficha»)
+      Ficha.md                   ← tipo: proyecto, cliente: Aurora Desarrollos
+      Diseño/                    ← servicio
+        Ficha del servicio.md    ← tipo: servicio, responsable: Ana
+        1 Recibir logo y colores.md   ← tarea (servicio: Diseño)
+```
+
+- **Proyectos** (botón a la izquierda) muestra una tarjeta por proyecto, agrupadas por cliente: el avance, cada servicio con su responsable, cuántas tareas van hechas, cuántas esperan al cliente y cuántas vencieron. Tocar el nombre de un servicio abre el tablero de ese proyecto con la fila del servicio a la vista.
+- El responsable de cada servicio se cambia desde ahí. Al cambiarlo, las tareas de ese servicio que no estaban hechas y eran del responsable anterior (o de nadie) pasan al nuevo.
+- **Esperando al cliente** es un estado más: sirve para lo que no avanza hasta que el cliente mande algo (logo, planos, un visto bueno).
+- Un proyecto es cualquier carpeta que tenga una nota con `tipo: proyecto`. Las tareas que están dentro pertenecen a ese proyecto, y a un servicio según su campo `servicio:`. Un servicio es una subcarpeta con una nota `Ficha del servicio` (`tipo: servicio`); si abrís una nota dentro de ella y tocás **Hacer tarea**, el servicio y el responsable ya vienen puestos.
+- **Proyecto nuevo** (dentro de Proyectos) crea todo junto: la ficha, los servicios que elijas con su responsable y sus tareas. Se arma desde una **plantilla**, y cada persona del equipo ve el proyecto aparecer en el momento.
+
+Una plantilla es una nota con `tipo: plantilla`. Si no hay ninguna, el botón ofrece crear una de ejemplo en `Plantillas/Proyecto de cliente`; editala o copiala para hacer otras (si hay más de una, el diálogo pide elegir). Formato:
+
+```
+---
+tipo: plantilla
+---
+# Proyecto de cliente
+
+## Ficha
+
+Lo que va en la ficha del proyecto. {{servicios}} se reemplaza por la lista de enlaces.
+
+## Servicio: Diseño
+Responsable: Ana
+
+Una descripción corta del servicio.
+
+- [ ] 1 Recibir logo y colores | cliente
+- [ ] 2 Armar la primera versión
+
+## Servicio: Contenido | opcional
+- [ ] 1 Escribir los textos
+```
+
+- `## Servicio: Nombre` abre un servicio; con `| opcional` aparece destildado al crear el proyecto.
+- Una línea `Responsable: Nombre` lo deja preseleccionado si hay una cuenta con ese nombre.
+- Cada `- [ ] título` es una tarea. Con `| cliente` arranca en Esperando al cliente.
+- Se reemplazan `{{cliente}}`, `{{proyecto}}`, `{{servicio}}`, `{{responsable}}` y `{{servicios}}`.
+- Los títulos no pueden llevar dos puntos ni pasar de 60 letras (son nombres de archivo). Un número al principio ("1 …", "2 …") mantiene el orden.
+- Si el cliente ya existe, el proyecto se guarda con la misma escritura (`aurora desarrollos` no abre un cliente nuevo) y si ya hay un proyecto con ese nombre para ese cliente, avisa en vez de pisarlo.
+
+Todavía no hay permisos por carpeta: toda cuenta ve todos los clientes (ver Seguridad).
 
 ## Imágenes, adjuntos e historial
 
@@ -257,9 +312,9 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` y corré:
 
 ```
-git commit -am "Versión 0.4.2"
-git tag v0.4.2
-git push origin main v0.4.2
+git commit -am "Versión 0.5.0"
+git tag v0.5.0
+git push origin main v0.5.0
 ```
 
 Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.
@@ -352,7 +407,7 @@ En la carpeta `datos/`:
 
 - Abrirse sin conexión desde cero
 - Tareas con subtareas, etiquetas o fechas repetidas; una vista de lista o de calendario
-- Permisos por carpeta o por persona
+- Permisos por carpeta o por persona (hoy no se puede dar acceso a un cliente solo a su carpeta)
 - Mostrar una nota dentro de otra (`![[nota]]`)
 
 ## Configuración

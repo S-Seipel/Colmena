@@ -13,6 +13,8 @@ import { NOMBRE_DOC, notasDe, crearNota, listarNotas, renombrarNota, borrarNota,
 import { aHtml, tildarTarea } from '../cliente/vista.js';
 import { limpiarRuta } from '../compartido/rutas.js';
 import { leerTarea, ponerCampo, textoDeTarea } from '../compartido/tareas.js';
+import { asignarServicio, leerBoveda, resumenDeProyectos } from '../compartido/proyectos.js';
+import { PLANTILLA_EJEMPLO, crearProyecto, plantillasDe } from '../compartido/plantillas.js';
 import { abrirCuentas } from '../servidor/cuentas.js';
 import { agrupar, ipDe, crearIntentos, crearCupo } from '../servidor/limites.js';
 import { abrirHistorial } from '../servidor/historial.js';
@@ -580,6 +582,32 @@ test('una tarea que mueve otra persona llega a todos y queda en el .md', { timeo
   const archivo = path.join(mundo.datos, 'notas', 'Tareas', 'Demo.md');
   await hasta(() => fs.existsSync(archivo) && /estado: en curso/.test(fs.readFileSync(archivo, 'utf8')), 'el .md no se actualizó');
   assert.equal(fs.readFileSync(archivo, 'utf8'), '---\ntipo: tarea\nestado: en curso\nresponsable: Beto\n---\n# Demo\n\n');
+});
+
+test('un proyecto creado desde la plantilla llega a todos y queda como carpeta de .md', { timeout: 30_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
+  const ana = await mundo.entrar('Ana');
+  const beto = await mundo.entrar('Beto');
+  crearNota(ana.doc, 'Plantillas/Proyecto de cliente', PLANTILLA_EJEMPLO);
+  await hasta(() => plantillasDe(beto.doc).length === 1, 'Beto no vio la plantilla');
+  crearProyecto(beto.doc, plantillasDe(beto.doc)[0].plantilla, {
+    cliente: 'Aurora', nombre: 'Torre', servicios: [{ nombre: 'Diseño', responsable: 'Ana' }, { nombre: 'Desarrollo', responsable: 'Beto' }],
+  });
+  await hasta(() => leerBoveda(ana.doc).tareas.length === 7, 'Ana no vio las tareas del proyecto');
+  const [resumen] = resumenDeProyectos(leerBoveda(ana.doc), '2026-12-11');
+  assert.deepEqual([resumen.cliente, resumen.nombre, resumen.total, resumen.esperando], ['Aurora', 'Torre', 7, 2]);
+
+  // Ana le cambia el servicio a otra persona y Beto lo ve.
+  asignarServicio(ana.doc, { proyecto: 'Clientes/Aurora/Torre', servicio: 'Diseño', responsable: 'Beto' });
+  await hasta(() => leerBoveda(beto.doc).tareas.filter((x) => x.servicio === 'Diseño').every((x) => x.responsable === 'Beto'), 'Beto no vio el cambio de responsable');
+
+  const carpeta = path.join(mundo.datos, 'notas', 'Clientes', 'Aurora', 'Torre');
+  const tarea = path.join(carpeta, 'Diseño', '1 Recibir logo y colores.md');
+  await hasta(() => fs.existsSync(tarea) && /responsable: Beto/.test(fs.readFileSync(tarea, 'utf8')), 'el .md de la tarea no se actualizó');
+  assert.equal(fs.readFileSync(tarea, 'utf8'),
+    '---\ntipo: tarea\nestado: esperando cliente\nresponsable: Beto\nservicio: Diseño\n---\n# 1 Recibir logo y colores\n\n');
+  assert.match(fs.readFileSync(path.join(carpeta, 'Ficha.md'), 'utf8'), /^---\ntipo: proyecto\ncliente: Aurora\n---\n# Torre\n/);
+  assert.match(fs.readFileSync(path.join(carpeta, 'Desarrollo', 'Ficha del servicio.md'), 'utf8'), /^---\ntipo: servicio\nservicio: Desarrollo\nresponsable: Beto\n---/);
 });
 
 test('al importar de Obsidian vienen también las imágenes', { timeout: 30_000 }, async (t) => {

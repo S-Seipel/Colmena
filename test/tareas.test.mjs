@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Y from 'yjs';
-import { borrarNota, crearNota, listarNotas } from '../compartido/boveda.js';
-import { hacerTarea, leerTarea, normalizarEstado, ponerCampo, quitarTarea, tareasPorEstado, textoDeTarea } from '../compartido/tareas.js';
+import { crearNota, listarNotas } from '../compartido/boveda.js';
+import { ESTADOS, hacerTarea, leerTarea, normalizarEstado, ponerCampo, quitarTarea, textoDeTarea } from '../compartido/tareas.js';
 
 const nota = (contenido) => {
   const doc = new Y.Doc();
@@ -12,16 +12,18 @@ const nota = (contenido) => {
 
 test('leerTarea entiende el encabezado y se ignora lo que no es una tarea', () => {
   assert.deepEqual(leerTarea('---\ntipo: tarea\nestado: en curso\nresponsable: Ana\nvence: 2026-12-20\n---\n# Demo'),
-    { estado: 'en curso', responsable: 'Ana', vence: '2026-12-20' });
-  assert.deepEqual(leerTarea('---\ntipo: tarea\n---\nhola'), { estado: 'por hacer', responsable: '', vence: '' });
+    { estado: 'en curso', responsable: 'Ana', servicio: '', vence: '2026-12-20' });
+  assert.deepEqual(leerTarea('---\ntipo: tarea\nservicio: Landing\n---\nhola'), { estado: 'por hacer', responsable: '', servicio: 'Landing', vence: '' });
   assert.equal(leerTarea('# Una nota común'), null);
   assert.equal(leerTarea('---\ntags: [a]\n---\nhola'), null, 'un encabezado de Obsidian sin tipo: tarea no es una tarea');
   assert.equal(leerTarea('texto\n---\ntipo: tarea\n---'), null, 'el encabezado va al principio');
   // Valores con comillas, mayúsculas, estados parecidos y fechas imposibles.
   assert.deepEqual(leerTarea('---\nTipo: Tarea\nestado: "Hecha"\nresponsable: "Ana: la jefa"\nvence: 2026-02-31\n---'),
-    { estado: 'hecho', responsable: 'Ana: la jefa', vence: '' });
+    { estado: 'hecho', responsable: 'Ana: la jefa', servicio: '', vence: '' });
   assert.equal(normalizarEstado('En Progreso'), 'en curso');
   assert.equal(normalizarEstado('algo raro'), 'por hacer');
+  for (const v of ['Esperando al cliente', 'esperando cliente', 'ESPERANDO', 'en espera', 'bloqueada']) assert.equal(normalizarEstado(v), 'esperando cliente', v);
+  assert.deepEqual(ESTADOS.map((e) => e.id), ['por hacer', 'en curso', 'esperando cliente', 'hecho']);
   assert.equal(normalizarEstado(undefined), 'por hacer');
 });
 
@@ -52,7 +54,7 @@ test('hacerTarea y quitarTarea son inversas, también con otros campos de Obsidi
   for (const original of ['# Una nota\n\nTexto', '', '---\ntags: [idea]\n---\n# Con etiquetas\n', '---\ntags: [idea]\naliases: [x]\n---\ncuerpo']) {
     const { texto } = nota(original);
     hacerTarea(texto, { responsable: 'Ana', vence: '2026-12-20' });
-    assert.deepEqual(leerTarea(texto.toString()), { estado: 'por hacer', responsable: 'Ana', vence: '2026-12-20' }, original);
+    assert.deepEqual(leerTarea(texto.toString()), { estado: 'por hacer', responsable: 'Ana', servicio: '', vence: '2026-12-20' }, original);
     const hecha = texto.toString();
     hacerTarea(texto); // ya es tarea: no hace nada
     assert.equal(texto.toString(), hecha);
@@ -111,26 +113,25 @@ test('cambiar el estado mientras otra persona escribe en el cuerpo no pierde nad
   assert.equal(leerTarea(textoA.toString()).estado, 'en curso');
 });
 
-test('tareasPorEstado agrupa, ordena por fecha y deja afuera notas comunes y la papelera', () => {
-  const doc = new Y.Doc();
-  crearNota(doc, 'Tareas/B', textoDeTarea('B', { vence: '2026-12-30' }));
-  crearNota(doc, 'Tareas/A', textoDeTarea('A', { vence: '2026-12-10' }));
-  crearNota(doc, 'Tareas/Sin fecha', textoDeTarea('Sin fecha'));
-  crearNota(doc, 'Tareas/Curso', textoDeTarea('Curso', { estado: 'en curso', responsable: 'Ana' }));
-  crearNota(doc, 'Tareas/Lista', textoDeTarea('Lista', { estado: 'hecho' }));
-  const borrada = crearNota(doc, 'Tareas/Borrada', textoDeTarea('Borrada'));
-  crearNota(doc, 'Una nota común', '# nada');
-  borrarNota(doc, borrada);
-
-  const columnas = tareasPorEstado(doc);
-  assert.deepEqual([...columnas.keys()], ['por hacer', 'en curso', 'hecho']);
-  assert.deepEqual(columnas.get('por hacer').map((t) => t.ruta), ['Tareas/A', 'Tareas/B', 'Tareas/Sin fecha']);
-  assert.deepEqual(columnas.get('en curso').map((t) => [t.ruta, t.responsable]), [['Tareas/Curso', 'Ana']]);
-  assert.deepEqual(columnas.get('hecho').map((t) => t.ruta), ['Tareas/Lista']);
-});
-
 test('textoDeTarea arma una tarea que se lee de vuelta', () => {
   const t = textoDeTarea('Preparar la demo', { estado: 'Hecha', responsable: 'Ana', vence: '2026-12-20' });
   assert.equal(t, '---\ntipo: tarea\nestado: hecho\nresponsable: Ana\nvence: 2026-12-20\n---\n# Preparar la demo\n\n');
-  assert.deepEqual(leerTarea(t), { estado: 'hecho', responsable: 'Ana', vence: '2026-12-20' });
+  assert.deepEqual(leerTarea(t), { estado: 'hecho', responsable: 'Ana', servicio: '', vence: '2026-12-20' });
+});
+
+test('el servicio es un campo más: se escribe, se cambia y se saca con la tarea', () => {
+  const { texto } = nota('# Una nota\n');
+  hacerTarea(texto, { servicio: 'Disponibilidad 3D', responsable: 'Ana' });
+  assert.equal(leerTarea(texto.toString()).servicio, 'Disponibilidad 3D');
+  ponerCampo(texto, 'servicio', 'Tour virtual');
+  assert.equal(leerTarea(texto.toString()).servicio, 'Tour virtual');
+  ponerCampo(texto, 'servicio', 'Con: dos puntos');
+  assert.equal(leerTarea(texto.toString()).servicio, 'Con: dos puntos');
+  ponerCampo(texto, 'servicio', '');
+  assert.equal(leerTarea(texto.toString()).servicio, '');
+  ponerCampo(texto, 'servicio', 'Landing');
+  quitarTarea(texto);
+  assert.equal(texto.toString(), '# Una nota\n');
+  assert.equal(textoDeTarea('X', { servicio: 'Landing', estado: 'esperando' }),
+    '---\ntipo: tarea\nestado: esperando cliente\nservicio: Landing\n---\n# X\n\n');
 });
