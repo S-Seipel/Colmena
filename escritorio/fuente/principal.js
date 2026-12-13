@@ -8,6 +8,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { crearActualizador } from './actualizador.js';
 import { buscarActualizacion, esDescargaDe, repositorioDe } from './actualizaciones.js';
+import { aplicarAspecto, opcionesDeVentana as opcionesDeAspectoMac } from './aspecto-mac.js';
 import { abrirConfiguracion } from './configuracion.js';
 import { comprobarServidor, direccionesDeRed, normalizarDireccion } from './direcciones.js';
 import {
@@ -179,9 +180,11 @@ function abrirApp(direccion) {
     icon: ICONO,
     show: false,
     backgroundColor: fondo(),
+    ...(MAC ? opcionesDeAspectoMac() : {}), // vidrio, sin barra de título y botones dentro de la barra lateral
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const ventana = ventanaApp;
+  if (MAC) aplicarAspecto(ventana, { version: process.getSystemVersion(), fondo });
   if (config.ventana()?.maximizada) ventana.maximize();
   encerrar(ventana.webContents, (url) => origenDe(url) === origenDe(direccionApp));
 

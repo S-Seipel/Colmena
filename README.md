@@ -313,13 +313,13 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` (y en `escritorio/package.json`) y subí el cambio a `main`:
 
 ```
-git commit -am "Versión 0.6.1"
+git commit -am "Versión 0.6.2"
 git push origin main
 ```
 
 En cada subida a `main` GitHub corre las pruebas. Si esa versión todavía no tiene su Release, arma los instaladores y lo crea solo (la etiqueta `vX.Y.Z` sale del `package.json`). Si ya lo tiene, no arma nada. Así que subir una versión nueva es publicar, y cualquier otro cambio solo se prueba. Los cambios que son solo de archivos `.md` ni siquiera corren.
 
-Hay otras dos formas, con el mismo resultado: subir una etiqueta (`git tag v0.6.1` y `git push origin v0.6.1`), o el botón, en **Actions › Instaladores de escritorio › Run workflow** tildando **Publicar en Releases**. Sin tildar, arma los instaladores para bajarlos de la corrida, sin publicar nada.
+Hay otras dos formas, con el mismo resultado: subir una etiqueta (`git tag v0.6.2` y `git push origin v0.6.2`), o el botón, en **Actions › Instaladores de escritorio › Run workflow** tildando **Publicar en Releases**. Sin tildar, arma los instaladores para bajarlos de la corrida, sin publicar nada.
 
 GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
 

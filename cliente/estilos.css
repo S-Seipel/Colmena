@@ -409,3 +409,53 @@ progress { width: 6rem; height: 0.55rem; accent-color: var(--resalte); }
   body[data-modo='dividido'] #paneles { grid-template-columns: minmax(0, 1fr); }
   body[data-modo='dividido'] #vista { display: none; }
 }
+
+/* ---- La app de escritorio en macOS ------------------------------------------------------------------
+   La ventana es de vidrio (el material translúcido del sistema), sin barra de título, y los botones de la
+   ventana quedan adentro de la barra lateral, que flota como un panel: con margen, esquinas concéntricas con
+   las de la ventana y tinte ciruela. La app le pone a <html> data-escritorio="mac", y desde macOS 26, que
+   redondea más las ventanas, data-mac-nueva. Con la pantalla completa se suma data-pantalla-completa. */
+html[data-escritorio='mac'] {
+  --margen-lateral: 6px;
+  --radio-ventana: 10px;
+  --radio-lateral: max(6px, calc(var(--radio-ventana) - var(--margen-lateral)));
+  --alto-semaforos: 44px; /* lo que ocupan los tres botones de la ventana, arriba de la barra */
+}
+html[data-escritorio='mac'][data-mac-nueva] { --radio-ventana: 16px; }
+html[data-escritorio='mac'][data-pantalla-completa] { --alto-semaforos: 14px; }
+html[data-escritorio='mac'], html[data-escritorio='mac'] body { background: transparent; }
+html[data-escritorio='mac'] #ingreso, html[data-escritorio='mac'] #centro { background: var(--fondo); }
+/* Sin barra de título, la ventana se arrastra de las zonas vacías */
+html[data-escritorio='mac'] #ingreso,
+html[data-escritorio='mac'] #centro > header,
+html[data-escritorio='mac'] #lateral::before { -webkit-app-region: drag; app-region: drag; }
+html[data-escritorio='mac'] #ingreso form,
+html[data-escritorio='mac'] #centro > header :is(button, input, select, a, #modos, #presentes),
+html[data-escritorio='mac'] #lateral :is(button, input, a, summary, [role='separator']) { -webkit-app-region: no-drag; app-region: no-drag; }
+html[data-escritorio='mac'] #lateral::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: var(--alto-semaforos); }
+html[data-escritorio='mac'] #lateral {
+  padding-top: var(--alto-semaforos);
+  border-radius: var(--radio-lateral);
+  background: color-mix(in srgb, var(--lateral) 80%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff38, inset 0 0 0 1px #ffffff1a, 0 8px 24px -10px #0006;
+}
+html[data-escritorio='mac'] #plegar-lateral { position: absolute; top: 7px; right: 10px; z-index: 7; } /* a la altura de los botones de la ventana */
+html[data-escritorio='mac'][data-pantalla-completa] #plegar-lateral { top: 14px; }
+/* El título no ocupa todo lo que sobra: lo que sobra es para arrastrar */
+html[data-escritorio='mac'] #titulo { flex: 0 1 auto; }
+html[data-escritorio='mac'] #presentes { margin-left: auto; }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-escritorio='mac'] #lateral { background: var(--lateral); }
+}
+@media (min-width: 761px) {
+  html[data-escritorio='mac'] #app { grid-template-columns: calc(min(var(--ancho-lateral, 17rem), 50vw) + 2 * var(--margen-lateral)) minmax(0, 1fr); }
+  html[data-escritorio='mac'] #lateral { margin: var(--margen-lateral); }
+  html[data-escritorio='mac'] #app.plegado { grid-template-columns: 0px minmax(0, 1fr); }
+  html[data-escritorio='mac'] #app.plegado #lateral { margin: 0; }
+  /* Escondida la barra, los botones de la ventana quedan sobre la cabecera: se les deja lugar */
+  html[data-escritorio='mac']:not([data-pantalla-completa]) #app.plegado #centro > header { padding-left: 84px; }
+}
+@media (max-width: 760px) {
+  html[data-escritorio='mac'] #lateral { inset: var(--margen-lateral) auto var(--margen-lateral) var(--margen-lateral); background: var(--lateral); } /* tapa la nota: opaco, para que no se cuele el texto */
+  html[data-escritorio='mac']:not([data-pantalla-completa]) #centro > header { padding-left: 84px; }
+}
