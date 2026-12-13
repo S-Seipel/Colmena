@@ -313,9 +313,9 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` y corré:
 
 ```
-git commit -am "Versión 0.5.1"
-git tag v0.5.1
-git push origin main v0.5.1
+git commit -am "Versión 0.6.0"
+git tag v0.6.0
+git push origin main v0.6.0
 ```
 
 Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.
@@ -425,8 +425,8 @@ En la carpeta `datos/`:
 ## Para programar
 
 ```
-cliente/      la app web (CodeMirror, sin framework)
-compartido/   notas y enlaces, usado por cliente y servidor
+cliente/      la app web
+compartido/   notas, enlaces, tareas y proyectos: lo usan el cliente y el servidor
 servidor/     sincronización (Hocuspocus + Yjs), cuentas y archivos
 desplegar/    instalación en un VPS y respaldos
 escritorio/   la app de escritorio (Electron) y cómo se empaqueta
@@ -434,6 +434,26 @@ plugins-ejemplo/
 ```
 
 `npm test` corre las pruebas. `npm run build` arma la app en `publico/`.
+
+### Cómo está armada la app web
+
+La interfaz es [Preact](https://preactjs.com) con [señales](https://preactjs.com/guide/v10/signals/) (`@preact/signals`), compilada con esbuild. No hace falta instalar nada más: `npm install` y `npm run build`.
+
+```
+cliente/
+  principal.js        punto de entrada: dibuja la app y arranca la sesión
+  sesion.js           entrar, salir, conexión con el servidor y presencia
+  estado.js           el estado de la pantalla (señales) y lo que se calcula del documento
+  acciones.js         lo que se puede hacer: abrir una nota, crear una tarea, abrir el tablero…
+  componentes/        las pantallas: lateral, centro, tablero, proyectos, proyecto nuevo, diálogos
+  editor.js           CodeMirror 6 con edición compartida (se arma a mano, fuera de Preact)
+  grafo.js, historial.js   se dibujan a mano dentro de diálogos que Preact no vuelve a tocar
+  plugins.js          la API que ven los plugins
+```
+
+La idea: el documento compartido (Yjs) es la única fuente de verdad. `estado.js` lo mira (como mucho una vez cada 80 ms) y publica señales; los componentes leen esas señales y se redibujan solos cuando cambia lo que usan. Las acciones escriben en el documento o en las señales; las pantallas no se llaman entre sí. Los cálculos pesados (el tablero, el resumen de proyectos) usan `estable()`: si el resultado no cambió, nadie se redibuja, así que escribir en una nota no mueve la barra lateral ni el tablero.
+
+Para sumar una pantalla: un componente en `cliente/componentes/`, una señal en `estado.abiertos` si es un diálogo, y una acción en `acciones.js` que la abra. Se mantienen los `id` y las clases del HTML porque las pruebas de navegador y el CSS dependen de ellos.
 
 Los colores (Noche, Ciruela, Coral y Crema) están al principio de `cliente/estilos.css` para la app web, y de `escritorio/fuente/pantallas/pantallas.css` para las pantallas de la app de escritorio. Los íconos salen de `cliente/icono.svg`.
 

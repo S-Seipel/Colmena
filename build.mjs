@@ -16,6 +16,8 @@ await build({
   minify: true,
   format: 'esm',
   target: 'es2022',
+  jsx: 'automatic',            // los componentes (.jsx) son Preact
+  jsxImportSource: 'preact',
   outfile: 'publico/app.js',
   logLevel: 'warning',
 });

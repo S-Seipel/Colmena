@@ -1,7 +1,7 @@
 // Pegar, arrastrar o elegir archivos: se suben y queda el enlace en la nota.
 import { enlaceA } from '../compartido/adjuntos.js';
 import { pedir } from './api.js';
-import { avisar } from './ui.js';
+import { avisar } from './estado.js';
 
 function reemplazar(ytexto, marca, nuevo) {
   const desde = ytexto.toString().indexOf(marca);

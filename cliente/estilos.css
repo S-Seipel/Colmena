@@ -78,6 +78,7 @@ input:not([type='checkbox']) {
 .texto:hover { color: var(--tinta); background: var(--suave); }
 
 /* Ingreso */
+#raiz { display: contents; }
 #ingreso { min-height: 100%; display: grid; place-items: center; padding: 1.5rem; }
 #ingreso form { width: min(22rem, 100%); display: grid; gap: 0.9rem; }
 #ingreso h1 { font-size: 2.4rem; line-height: 1; margin: 0; letter-spacing: -0.02em; }
