@@ -88,9 +88,11 @@ input:not([type='checkbox']) {
 #ingreso #error-ingreso { color: var(--error); min-height: 1.5em; }
 
 /* Estructura */
-#app { height: 100%; display: grid; grid-template-columns: 17rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#app { height: 100%; display: grid; grid-template-columns: min(var(--ancho-lateral, 17rem), 50vw) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#velo { display: none; }
 
 #lateral {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
@@ -100,6 +102,27 @@ input:not([type='checkbox']) {
   color: var(--lateral-tinta);
 }
 .marca { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: 1.15rem; padding: 0 0.4rem; }
+#plegar-lateral { margin-left: auto; display: grid; place-items: center; padding: 0.3rem; border-radius: 6px; color: var(--lateral-gris); }
+#plegar-lateral:hover { color: var(--lateral-tinta); background: #ffffff12; }
+
+/* La manija para cambiar el ancho de la barra: una franja sobre el borde, que se marca al pasar o arrastrar. */
+.agarre { position: absolute; top: 0; bottom: 0; right: -4px; width: 9px; z-index: 6; cursor: col-resize; touch-action: none; outline: none; }
+.agarre::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 3px; border-radius: 2px; background: transparent; transition: background 0.15s; }
+.agarre:hover::after, .agarre:focus-visible::after, body.redimensionando .agarre::after { background: var(--acento); }
+body.redimensionando { cursor: col-resize; user-select: none; }
+body.redimensionando #app { transition: none; }
+
+/* Pantallas anchas: la barra se puede esconder (queda el botón ☰ en la cabecera) */
+@media (min-width: 761px) {
+  #app { transition: grid-template-columns 0.18s ease; }
+  #app.plegado { grid-template-columns: 0px minmax(0, 1fr); }
+  #lateral { transition: visibility 0s; }
+  #app.plegado #lateral { visibility: hidden; overflow: hidden; padding-inline: 0; transition: visibility 0s 0.18s; }
+  #app.plegado #menu { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app, #lateral { transition: none !important; }
+}
 #lateral input[type='search'] { background: #ffffff14; border-color: transparent; }
 #lateral input::placeholder { color: var(--lateral-gris); }
 .acciones { display: flex; }
@@ -360,7 +383,8 @@ progress { width: 6rem; height: 0.55rem; accent-color: var(--resalte); }
   #app { grid-template-columns: minmax(0, 1fr); }
   #lateral { position: fixed; inset: 0 auto 0 0; width: min(18rem, 85vw); z-index: 20; visibility: hidden; }
   body.con-lateral #lateral { visibility: visible; }
-  #velo { position: fixed; inset: 0; background: #0008; z-index: 10; }
+  #velo { display: block; position: fixed; inset: 0; background: #0008; z-index: 10; }
+  .agarre { display: none; }
   #menu { display: block; }
   #centro > header { flex-wrap: wrap; gap: 0.4rem; padding: 0.4rem 0.6rem; }
   /* Arriba el título y quiénes están; abajo las acciones. */

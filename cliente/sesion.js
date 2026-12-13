@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { NOMBRE_DOC, listarNotas, notaDe } from '../compartido/boveda.js';
-import { abrir, confirmarEnDisco, cargarEquipo, estaConectado, ponerModo } from './acciones.js';
+import { abrir, confirmarEnDisco, cargarEquipo, enfocarBuscador, estaConectado, ponerModo } from './acciones.js';
 import { anotar, leer } from './almacen.js';
 import { pedir, usarSesion } from './api.js';
 import { candidatosDeColor } from './componentes/comun.jsx';
@@ -208,8 +208,7 @@ export function iniciar() {
   addEventListener('keydown', (e) => {
     if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && estado.dentro.value) {
       e.preventDefault();
-      estado.lateral.value = true;
-      document.getElementById('buscar')?.focus();
+      enfocarBuscador();
     }
   });
   addEventListener('hashchange', () => {

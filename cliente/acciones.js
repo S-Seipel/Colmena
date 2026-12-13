@@ -9,14 +9,50 @@ import { hacerTarea, ponerCampo, quitarTarea, textoDeTarea } from '../compartido
 import { adjuntar } from './adjuntos.js';
 import { anotar, leer } from './almacen.js';
 import { pedir } from './api.js';
-import { estado } from './estado.js';
+import { ANCHO_LATERAL, estado, limitarAncho } from './estado.js';
 import { mostrarGrafo } from './grafo.js';
 import { mostrarHistorial } from './historial.js';
 
 // --- Pantalla --------------------------------------------------------------
 
+// En pantallas angostas la barra lateral es un panel que se abre encima; en las anchas se puede esconder y ensanchar.
+const esAngosta = () => matchMedia('(max-width: 760px)').matches;
+
 export const cerrarLateral = () => { estado.lateral.value = false; };
-export const abrirLateral = () => { estado.lateral.value = true; };
+
+function ponerPlegado(plegado) {
+  estado.lateralPlegado.value = plegado;
+  anotar('colmena-lateral-plegado', plegado ? '1' : null);
+}
+
+export function mostrarLateral() {
+  if (esAngosta()) estado.lateral.value = true;
+  else ponerPlegado(false);
+}
+
+export function ocultarLateral() {
+  if (esAngosta()) cerrarLateral();
+  else ponerPlegado(true);
+}
+
+/** Cambia el ancho de la barra lateral. Con guardar = false solo se ve (para mientras se arrastra). */
+export function ponerAnchoLateral(px, guardar = true) {
+  const ancho = limitarAncho(px);
+  if (guardar) {
+    estado.anchoLateral.value = ancho;
+    anotar('colmena-lateral-ancho', ancho === ANCHO_LATERAL.defecto ? null : String(ancho));
+  }
+  return ancho;
+}
+
+/** Muestra la barra lateral si estaba escondida y deja el cursor en el buscador. */
+export function enfocarBuscador() {
+  const visible = !esAngosta() && !estado.lateralPlegado.value;
+  mostrarLateral();
+  const enfocar = () => document.getElementById('buscar')?.focus();
+  if (visible) enfocar();
+  else setTimeout(enfocar, 0); // cuando ya se dibujó
+}
 
 export function ponerModo(modo) {
   estado.modo.value = modo;

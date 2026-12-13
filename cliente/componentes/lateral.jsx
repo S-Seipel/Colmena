@@ -1,9 +1,9 @@
 // La barra de la izquierda: búsqueda, vistas, plugins, el árbol de notas y quién soy.
-import { useMemo, useState } from 'preact/hooks';
+import { useRef, useMemo, useState } from 'preact/hooks';
 import { listarNotas } from '../../compartido/boveda.js';
 import { nombreDe } from '../../compartido/rutas.js';
-import { abrir, abrirProyectos, abrirTablero, notaNueva, verGrafo } from '../acciones.js';
-import { estado } from '../estado.js';
+import { abrir, abrirProyectos, abrirTablero, notaNueva, ocultarLateral, ponerAnchoLateral, verGrafo } from '../acciones.js';
+import { ANCHO_LATERAL, estado } from '../estado.js';
 import { salir } from '../sesion.js';
 import { Celda } from './comun.jsx';
 
@@ -93,12 +93,72 @@ function Estado() {
   return <div id="estado" role="status" class={conectado && !sinDisco ? 'bien' : 'mal'}>{texto}</div>;
 }
 
+/**
+ * La manija para ensanchar o achicar la barra (solo en pantallas anchas). Con el mouse o el dedo se arrastra;
+ * con el teclado, flechas (con Mayús, de a más); doble clic la deja en el ancho de siempre.
+ * Mientras se arrastra solo se cambia el ancho en la página, y recién al soltar se guarda.
+ */
+function Agarre() {
+  const ancho = estado.anchoLateral.value;
+  const arrastre = useRef(null); // { ancho } mientras se arrastra
+  const ver = (px) => document.documentElement.style.setProperty('--ancho-lateral', `${px}px`);
+  const terminar = () => {
+    const actual = arrastre.current;
+    if (!actual) return;
+    arrastre.current = null;
+    document.body.classList.remove('redimensionando');
+    if (actual.ancho != null) ponerAnchoLateral(actual.ancho);
+  };
+  const cambiar = (px) => { ver(ponerAnchoLateral(px)); };
+  return (
+    <div
+      class="agarre" role="separator" aria-orientation="vertical" tabindex="0"
+      aria-label="Ancho de la barra lateral"
+      aria-valuemin={ANCHO_LATERAL.min} aria-valuemax={ANCHO_LATERAL.max} aria-valuenow={ancho}
+      title="Arrastrá para cambiar el ancho. Doble clic para volver al de siempre."
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        arrastre.current = { ancho: null };
+        document.body.classList.add('redimensionando');
+      }}
+      onPointerMove={(e) => {
+        if (!arrastre.current) return;
+        const izquierda = document.getElementById('lateral').getBoundingClientRect().left;
+        const px = Math.min(ANCHO_LATERAL.max, Math.max(ANCHO_LATERAL.min, Math.round(e.clientX - izquierda)));
+        arrastre.current.ancho = px;
+        ver(px);
+      }}
+      onPointerUp={terminar}
+      onPointerCancel={terminar}
+      onLostPointerCapture={terminar}
+      onDblClick={() => cambiar(ANCHO_LATERAL.defecto)}
+      onKeyDown={(e) => {
+        const paso = e.shiftKey ? 64 : 16;
+        const nuevo = { ArrowLeft: ancho - paso, ArrowRight: ancho + paso, Home: ANCHO_LATERAL.min, End: ANCHO_LATERAL.max }[e.key];
+        if (nuevo == null) return;
+        e.preventDefault();
+        cambiar(nuevo);
+      }}
+    />
+  );
+}
+
 export function Lateral() {
   const [saliendo, setSaliendo] = useState(false);
   const nombre = estado.nombre.value;
   return (
     <aside id="lateral">
-      <div class="marca"><img src="icono.svg" alt="" width="22" height="22" /> Colmena</div>
+      <div class="marca">
+        <img src="icono.svg" alt="" width="22" height="22" /> Colmena
+        <button id="plegar-lateral" class="icono-boton" aria-label="Esconder la barra lateral" title="Esconder la barra lateral" onClick={ocultarLateral}>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="14" height="12" rx="2.5" />
+            <path d="M7 3v12" />
+          </svg>
+        </button>
+      </div>
       <input id="buscar" type="search" placeholder="Buscar (Ctrl+K)" aria-label="Buscar en las notas"
         value={estado.consulta.value} onInput={(e) => { estado.consulta.value = e.currentTarget.value; }} />
       <div class="acciones">
@@ -122,6 +182,7 @@ export function Lateral() {
         </div>
         <Estado />
       </footer>
+      <Agarre />
     </aside>
   );
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { effect, signal } from '@preact/signals';
 import * as Y from 'yjs';
 import { borrarNota, crearNota, renombrarNota } from '../compartido/boveda.js';
-import { crearEstado, estable } from '../cliente/estado.js';
+import { ANCHO_LATERAL, crearEstado, estable, limitarAncho } from '../cliente/estado.js';
 
 const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
@@ -149,4 +149,18 @@ test('alternar carpetas y avisos', async (t) => {
   assert.ok(!estado.cerradas.value.has('Ideas'));
   estado.avisar('Hola');
   assert.deepEqual(estado.avisos.value.map((a) => a.texto), ['Hola']);
+});
+
+test('el ancho de la barra lateral se mantiene entre el mínimo y el máximo', () => {
+  assert.equal(limitarAncho(300), 300);
+  assert.equal(limitarAncho(300.4), 300);
+  assert.equal(limitarAncho(10), ANCHO_LATERAL.min);
+  assert.equal(limitarAncho(5000), ANCHO_LATERAL.max);
+  // Lo que no es un número (o no hay nada guardado) vuelve al ancho de siempre.
+  for (const raro of [null, undefined, '', 'ancho', NaN, 0, -20, Infinity]) assert.equal(limitarAncho(raro), ANCHO_LATERAL.defecto, String(raro));
+  assert.equal(limitarAncho('340'), 340);
+  const { estado, cerrar } = armar();
+  assert.equal(estado.anchoLateral.value, ANCHO_LATERAL.defecto);
+  assert.equal(estado.lateralPlegado.value, false);
+  cerrar();
 });

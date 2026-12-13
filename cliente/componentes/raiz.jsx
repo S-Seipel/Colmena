@@ -14,9 +14,12 @@ export function Raiz() {
   const dentro = estado.dentro.value;
   const lateral = estado.lateral.value;
   const modo = estado.modo.value;
+  const plegado = estado.lateralPlegado.value;
+  const ancho = estado.anchoLateral.value;
   // El CSS mira estas dos marcas en <body>.
   useLayoutEffect(() => { document.body.dataset.modo = modo; }, [modo]);
   useLayoutEffect(() => { document.body.classList.toggle('con-lateral', lateral); }, [lateral]);
+  useLayoutEffect(() => { document.documentElement.style.setProperty('--ancho-lateral', `${ancho}px`); }, [ancho]);
 
   const rutaAbierta = estado.rutaAbierta.value;
   useLayoutEffect(() => {
@@ -27,7 +30,7 @@ export function Raiz() {
   return (
     <>
       <Ingreso />
-      <div id="app" hidden={!dentro}>
+      <div id="app" hidden={!dentro} class={plegado ? 'plegado' : undefined}>
         {dentro && (
           <>
             <Lateral />

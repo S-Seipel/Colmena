@@ -26,6 +26,14 @@ export function estable(calcular) {
   });
 }
 
+/** El ancho de la barra lateral, en píxeles. */
+export const ANCHO_LATERAL = Object.freeze({ min: 200, max: 520, defecto: 272 });
+export const limitarAncho = (px) => {
+  const n = Number(px);
+  if (!Number.isFinite(n) || n <= 0) return ANCHO_LATERAL.defecto;
+  return Math.min(ANCHO_LATERAL.max, Math.max(ANCHO_LATERAL.min, Math.round(n)));
+};
+
 export const DIALOGOS = ['tablero', 'proyectos', 'proyectoNuevo', 'historial', 'grafo', 'clave', 'ruta'];
 
 export function crearEstado() {
@@ -50,6 +58,8 @@ export function crearEstado() {
     consulta: signal(''),
     modo: signal(leer('colmena-modo') ?? 'dividido'),
     lateral: signal(false), // en pantallas angostas, si la barra lateral está a la vista
+    lateralPlegado: signal(leer('colmena-lateral-plegado') === '1'), // en pantallas anchas, si está escondida
+    anchoLateral: signal(limitarAncho(leer('colmena-lateral-ancho'))), // en pantallas anchas
     cerradas: signal(new Set(leerJson('colmena-cerradas', []))), // carpetas cerradas del árbol
     abiertos: Object.fromEntries(DIALOGOS.map((nombre) => [nombre, signal(false)])), // diálogos a la vista
     pedido: signal(null), // lo que pide el diálogo de nombre de nota

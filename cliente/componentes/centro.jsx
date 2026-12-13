@@ -4,8 +4,8 @@ import { notaDe } from '../../compartido/boveda.js';
 import { carpetaDe, nombreDe } from '../../compartido/rutas.js';
 import { ESTADOS, plano as claveDe } from '../../compartido/tareas.js';
 import {
-  abrir, abrirLateral, borrarAbierta, cambiarCampoDeLaTarea, dejarDeSerTarea, hacerTareaLaAbierta,
-  notaNueva, ponerModo, renombrarAbierta, restaurarAbierta, subir, verHistorial,
+  abrir, borrarAbierta, cambiarCampoDeLaTarea, dejarDeSerTarea, hacerTareaLaAbierta,
+  mostrarLateral, notaNueva, ponerModo, renombrarAbierta, restaurarAbierta, subir, verHistorial,
 } from '../acciones.js';
 import { estado } from '../estado.js';
 import { Campo, Celda } from './comun.jsx';
@@ -32,7 +32,7 @@ function Cabecera({ hayNota, borrada, ruta }) {
   const carpeta = ruta && carpetaDe(ruta);
   return (
     <header>
-      <button id="menu" class="texto" aria-label="Mostrar notas" onClick={abrirLateral}>☰</button>
+      <button id="menu" class="texto" aria-label="Mostrar notas" onClick={mostrarLateral}>☰</button>
       <button id="titulo" title="Cambiar nombre o carpeta" disabled={!hayNota || borrada} onClick={renombrarAbierta}>
         {hayNota && carpeta && <span>{`${carpeta} / `}</span>}
         {hayNota && nombreDe(ruta)}
