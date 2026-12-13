@@ -420,6 +420,14 @@ html[data-escritorio='mac'] {
   --radio-ventana: 10px;
   --radio-lateral: max(6px, calc(var(--radio-ventana) - var(--margen-lateral)));
   --alto-semaforos: 44px; /* lo que ocupan los tres botones de la ventana, arriba de la barra */
+  /* El vidrio: un tinte ciruela translúcido (deja ver el material de la ventana) y un brillo que cae desde arriba.
+     De día el material es claro y el texto de la barra también, así que el tinte es más oscuro y más firme. */
+  --tinte-vidrio: #5a2444;
+  --opacidad-vidrio: 72%;
+  --brillo-vidrio: linear-gradient(165deg, #ffffff2e 0%, #ffffff12 26%, #ffffff00 58%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-escritorio='mac'] { --tinte-vidrio: #8d4172; --opacidad-vidrio: 50%; }
 }
 html[data-escritorio='mac'][data-mac-nueva] { --radio-ventana: 16px; }
 html[data-escritorio='mac'][data-pantalla-completa] { --alto-semaforos: 14px; }
@@ -436,8 +444,9 @@ html[data-escritorio='mac'] #lateral::before { content: ''; position: absolute; 
 html[data-escritorio='mac'] #lateral {
   padding-top: var(--alto-semaforos);
   border-radius: var(--radio-lateral);
-  background: color-mix(in srgb, var(--lateral) 80%, transparent);
-  box-shadow: inset 0 1px 0 #ffffff38, inset 0 0 0 1px #ffffff1a, 0 8px 24px -10px #0006;
+  background: var(--brillo-vidrio), color-mix(in srgb, var(--tinte-vidrio) var(--opacidad-vidrio), transparent);
+  /* el borde de luz: más fuerte arriba, y una sombra suave que lo despega de la ventana */
+  box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 1px #ffffff26, inset 0 0 22px #ffffff0f, 0 10px 28px -12px #000a;
 }
 html[data-escritorio='mac'] #plegar-lateral { position: absolute; top: 7px; right: 10px; z-index: 7; } /* a la altura de los botones de la ventana */
 html[data-escritorio='mac'][data-pantalla-completa] #plegar-lateral { top: 14px; }
@@ -445,7 +454,7 @@ html[data-escritorio='mac'][data-pantalla-completa] #plegar-lateral { top: 14px;
 html[data-escritorio='mac'] #titulo { flex: 0 1 auto; }
 html[data-escritorio='mac'] #presentes { margin-left: auto; }
 @media (prefers-reduced-transparency: reduce) {
-  html[data-escritorio='mac'] #lateral { background: var(--lateral); }
+  html[data-escritorio='mac'] #lateral { background: var(--brillo-vidrio), var(--lateral); }
 }
 @media (min-width: 761px) {
   html[data-escritorio='mac'] #app { grid-template-columns: calc(min(var(--ancho-lateral, 17rem), 50vw) + 2 * var(--margen-lateral)) minmax(0, 1fr); }
@@ -456,6 +465,6 @@ html[data-escritorio='mac'] #presentes { margin-left: auto; }
   html[data-escritorio='mac']:not([data-pantalla-completa]) #app.plegado #centro > header { padding-left: 84px; }
 }
 @media (max-width: 760px) {
-  html[data-escritorio='mac'] #lateral { inset: var(--margen-lateral) auto var(--margen-lateral) var(--margen-lateral); background: var(--lateral); } /* tapa la nota: opaco, para que no se cuele el texto */
+  html[data-escritorio='mac'] #lateral { inset: var(--margen-lateral) auto var(--margen-lateral) var(--margen-lateral); background: var(--brillo-vidrio), var(--lateral); } /* tapa la nota: opaco, para que no se cuele el texto */
   html[data-escritorio='mac']:not([data-pantalla-completa]) #centro > header { padding-left: 84px; }
 }

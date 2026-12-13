@@ -23,7 +23,7 @@ export function opcionesDeVentana() {
     titleBarStyle: 'hidden',
     trafficLightPosition: SEMAFOROS,
     vibrancy: 'sidebar',
-    visualEffectState: 'followWindow',
+    visualEffectState: 'active', // el vidrio no se apaga cuando la ventana pierde el foco
     backgroundColor: '#00000000',
   };
 }

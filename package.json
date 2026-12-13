@@ -1,6 +1,6 @@
 {
   "name": "colmena",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Notas en Markdown para equipos, en tiempo real. Autoalojado y de código abierto.",
   "type": "module",
   "license": "MIT",

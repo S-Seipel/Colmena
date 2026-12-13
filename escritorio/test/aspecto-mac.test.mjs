@@ -24,6 +24,7 @@ test('la ventana es de vidrio, sin barra de título y con los botones adentro de
   assert.equal(opciones.titleBarStyle, 'hidden');
   assert.deepEqual(opciones.trafficLightPosition, SEMAFOROS);
   assert.equal(opciones.vibrancy, 'sidebar');
+  assert.equal(opciones.visualEffectState, 'active', 'sin esto el vidrio se apaga al perder el foco');
   // Si el fondo no es transparente, el material no se ve.
   assert.equal(opciones.backgroundColor, '#00000000');
 });
