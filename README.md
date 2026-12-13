@@ -310,15 +310,16 @@ git push -u origin main
 `datos/` y `node_modules/` no se suben: están en `.gitignore`. Revisá igual que no haya claves ni notas privadas antes de subir.
 
 3. Para probar sin publicar nada: en GitHub, pestaña **Actions › Instaladores de escritorio › Run workflow**. A los 10 o 15 minutos, al final de la corrida, en **Artifacts** están el `.dmg` y el `.exe`.
-4. Para publicar una versión: cambiá `version` en `package.json` y corré:
+4. Para publicar una versión: cambiá `version` en `package.json` (y en `escritorio/package.json`) y subí el cambio a `main`:
 
 ```
-git commit -am "Versión 0.6.0"
-git tag v0.6.0
-git push origin main v0.6.0
+git commit -am "Versión 0.6.1"
+git push origin main
 ```
 
-Si no podés subir etiquetas, o preferís no usar la terminal, es lo mismo con un botón: después de subir el cambio, en **Actions › Instaladores de escritorio › Run workflow** tildá **Publicar en Releases**. GitHub crea la etiqueta `vX.Y.Z` con la versión del `package.json` y el Release.
+En cada subida a `main` GitHub corre las pruebas. Si esa versión todavía no tiene su Release, arma los instaladores y lo crea solo (la etiqueta `vX.Y.Z` sale del `package.json`). Si ya lo tiene, no arma nada. Así que subir una versión nueva es publicar, y cualquier otro cambio solo se prueba. Los cambios que son solo de archivos `.md` ni siquiera corren.
+
+Hay otras dos formas, con el mismo resultado: subir una etiqueta (`git tag v0.6.1` y `git push origin v0.6.1`), o el botón, en **Actions › Instaladores de escritorio › Run workflow** tildando **Publicar en Releases**. Sin tildar, arma los instaladores para bajarlos de la corrida, sin publicar nada.
 
 GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
 

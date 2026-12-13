@@ -1,20 +1,29 @@
 # Arma los instaladores de Colmena para Mac (.dmg) y Windows (.exe).
+#   - Al subir cambios a main: corre las pruebas. Si la versión del package.json todavía no tiene su
+#     Release (la etiqueta vX.Y.Z), arma los instaladores y los publica en "Releases". Si ya lo tiene,
+#     no arma nada: para publicar una versión nueva alcanza con subir la versión en package.json.
+#   - Al subir una etiqueta de versión (por ejemplo v0.3.0): lo mismo, con esa etiqueta.
 #   - A mano: pestaña "Actions" de GitHub > "Instaladores de escritorio" > "Run workflow".
-#     Los instaladores quedan para bajar al final de esa corrida.
-#   - Al subir una etiqueta de versión (por ejemplo v0.3.0) los arma y los publica en "Releases".
-#   - A mano y publicando: lo mismo que arriba, pero tildando "Publicar". GitHub crea la etiqueta
-#     (vX.Y.Z, con el número del package.json) y el Release. Sirve cuando no se pueden subir etiquetas.
+#     Los instaladores quedan para bajar al final de esa corrida. Tildando "Publicar" también crea el
+#     Release (si esa versión ya tiene uno, avisa y no hace nada).
 name: Instaladores de escritorio
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths-ignore: ['**.md'] # en las etiquetas no se mira
   workflow_dispatch:
     inputs:
       publicar:
         description: 'Publicar en Releases (crea la etiqueta vX.Y.Z con la versión del package.json)'
         type: boolean
         default: false
+
+# Si se suben dos cambios seguidos, el segundo espera al primero y ya encuentra el Release hecho.
+concurrency:
+  group: instaladores-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -40,9 +49,61 @@ jobs:
             exit 1
           fi
 
+  decidir:
+    name: Ver si hay una versión nueva
+    runs-on: ubuntu-latest
+    outputs:
+      etiqueta: ${{ steps.version.outputs.etiqueta }}
+      armar: ${{ steps.version.outputs.armar }}
+      publicar: ${{ steps.version.outputs.publicar }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEDIDO_A_MANO: ${{ inputs.publicar }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            etiqueta="$GITHUB_REF_NAME"
+          else
+            etiqueta="v$(node -p "require('./package.json').version")"
+          fi
+
+          existe=no
+          if gh release view "$etiqueta" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then existe=si; fi
+
+          publicar=no
+          armar=no
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            armar=si # a mano siempre se arman, para bajarlos de la corrida
+            if [ "$PEDIDO_A_MANO" = "true" ]; then
+              if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+                echo "::error::Solo se publica desde la rama main."
+                exit 1
+              fi
+              if [ "$existe" = "si" ]; then
+                echo "::error::$etiqueta ya tiene su Release. Subí la versión en package.json (y subí el cambio) para publicar otra."
+                exit 1
+              fi
+              publicar=si
+            fi
+          elif [ "$existe" = "no" ]; then
+            publicar=si
+            armar=si
+          else
+            echo "$etiqueta ya está publicada: solo se corren las pruebas."
+          fi
+
+          {
+            echo "etiqueta=$etiqueta"
+            echo "armar=$armar"
+            echo "publicar=$publicar"
+          } >> "$GITHUB_OUTPUT"
+
   armar:
     name: Instalador para ${{ matrix.nombre }}
-    needs: probar
+    needs: [probar, decidir]
+    if: needs.decidir.outputs.armar == 'si'
     strategy:
       fail-fast: false
       matrix:
@@ -81,8 +142,8 @@ jobs:
 
   publicar:
     name: Publicar en Releases
-    if: startsWith(github.ref, 'refs/tags/v') || (inputs.publicar && github.ref == 'refs/heads/main')
-    needs: armar
+    needs: [armar, decidir]
+    if: needs.decidir.outputs.publicar == 'si'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -95,15 +156,11 @@ jobs:
       - name: Crear el release
         env:
           GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ needs.decidir.outputs.etiqueta }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            etiqueta="$GITHUB_REF_NAME"
-          else
-            etiqueta="v$(node -p "require('./package.json').version")"
-          fi
           ls -l instaladores
-          gh release create "$etiqueta" instaladores/* \
+          gh release create "$ETIQUETA" instaladores/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Colmena $etiqueta" \
+            --title "Colmena $ETIQUETA" \
             --notes "Instaladores de escritorio: el .dmg es para Mac (arm64 si tiene chip Apple, x64 si es Intel) y el .exe es para Windows."
