@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -51,20 +52,26 @@ test('dos notas no quedan con el mismo nombre, y la papelera libera el nombre', 
 
 const carpetaTemporal = () => fs.mkdtempSync(path.join(os.tmpdir(), 'colmena-'));
 
-test('las sesiones no se pueden falsificar y mueren al quitar o cambiar la clave', async (t) => {
+test('las sesiones no se pueden falsificar y mueren al quitar a alguien o cambiar la clave del equipo', async (t) => {
   const datos = carpetaTemporal();
   t.after(() => fs.rmSync(datos, { recursive: true, force: true }));
   const cuentas = abrirCuentas(datos);
 
+  // La primera persona de un servidor nuevo inventa la clave del equipo; las siguientes no reciben ninguna.
   const { clave } = await cuentas.agregar('Sofi');
+  assert.ok(clave && clave.length >= 10);
+  assert.deepEqual(await cuentas.agregar('Beto', 'Sofi'), { nombre: 'Beto' });
   await assert.rejects(cuentas.agregar('sofi'), /Ya existe/);
   await assert.rejects(cuentas.agregar('a/b'), /nombre/);
-  assert.ok(!fs.readFileSync(cuentas.archivo, 'utf8').includes(clave), 'la clave quedó guardada en texto');
+  for (const archivo of [cuentas.archivo, cuentas.archivoClave]) {
+    assert.ok(!fs.readFileSync(archivo, 'utf8').includes(clave), 'la clave quedó guardada en texto');
+  }
   assert.equal(await cuentas.ingresar('Sofi', 'otra'), null);
   assert.equal(await cuentas.ingresar('nadie', clave), null);
 
   const { sesion, nombre } = await cuentas.ingresar(' SOFI ', clave);
   assert.equal(nombre, 'Sofi');
+  assert.equal((await cuentas.ingresar('beto', clave)).nombre, 'Beto', 'todos entran con la misma clave');
   const dentro = cuentas.abrirSesion(sesion);
   assert.equal(dentro.usuario, 'Sofi');
 
@@ -73,16 +80,74 @@ test('las sesiones no se pueden falsificar y mueren al quitar o cambiar la clave
   for (const falsa of [`${eterna}.${firma}`, `${sesion}x`, 'basura', '', null]) {
     assert.equal(cuentas.abrirSesion(falsa), null);
   }
+  // La sesión de una persona no sirve para otra, aunque comparta la clave.
+  const deBeto = (await cuentas.ingresar('Beto', clave)).sesion;
+  const comoSofi = Buffer.from(JSON.stringify(['Sofi', Date.now() + 1e9])).toString('base64url');
+  assert.equal(cuentas.abrirSesion(`${comoSofi}.${deBeto.split('.')[1]}`), null);
 
   assert.equal(cuentas.vigente(dentro), true);
   assert.equal(cuentas.vigente({ ...dentro, vence: Date.now() - 1 }), false, 'una sesión vencida sigue adentro');
   assert.equal(cuentas.abrirSesion('a'.repeat(4_000_000)), null);
 
-  await cuentas.nuevaClave('Sofi');
+  // Quitar a alguien le corta la sesión, y volver a sumarlo no la revive.
+  const sesionBeto = cuentas.abrirSesion(deBeto);
+  assert.equal(cuentas.quitar('beto', 'Sofi'), 'Beto');
+  assert.equal(cuentas.abrirSesion(deBeto), null);
+  assert.equal(cuentas.vigente(sesionBeto), false);
+  await cuentas.agregar('Beto', 'Sofi');
+  assert.equal(cuentas.abrirSesion(deBeto), null, 'una sesión de antes volvió a valer al sumarlo de nuevo');
+
+  // Cambiar la clave del equipo cierra las sesiones de todos menos la de quien la cambia.
+  const otraBeto = (await cuentas.ingresar('Beto', clave)).sesion;
+  await assert.rejects(cuentas.ponerClaveDelEquipo('corta', 'Sofi'), /entre 10 y 100/);
+  const cambio = await cuentas.ponerClaveDelEquipo('  una clave bien larga  ', 'Sofi');
+  assert.equal(cambio.clave, 'una clave bien larga');
   assert.equal(cuentas.abrirSesion(sesion), null);
+  assert.equal(cuentas.abrirSesion(otraBeto), null);
   assert.equal(cuentas.vigente(dentro), false);
-  cuentas.quitar('sofi');
+  assert.equal(cuentas.abrirSesion(cambio.sesion.sesion)?.usuario, 'Sofi');
+  assert.equal(await cuentas.ingresar('Sofi', clave), null, 'la clave vieja sigue entrando');
+  assert.equal((await cuentas.ingresar('Beto', 'una clave bien larga')).nombre, 'Beto');
+  assert.equal((await cuentas.ponerClaveDelEquipo()).clave.length >= 10, true, 'sin clave escrita se inventa una');
+
+  // Nadie se quita a sí mismo, y no se quita a quien no existe.
+  assert.throws(() => cuentas.quitar('sofi', 'SOFI'), /a vos mismo/);
+  assert.throws(() => cuentas.quitar('Nadie'), /No existe/);
+  assert.deepEqual(cuentas.lista(), ['Sofi', 'Beto']);
+  cuentas.quitar('Sofi');
+  cuentas.quitar('Beto');
   assert.deepEqual(cuentas.lista(), []);
+});
+
+test('las cuentas de antes, con clave propia, entran hasta que se pone la clave del equipo', async (t) => {
+  const datos = carpetaTemporal();
+  t.after(() => fs.rmSync(datos, { recursive: true, force: true }));
+  // Así quedaba usuarios.json antes: una sal y un hash por persona.
+  const vieja = (nombre, clave) => {
+    const sal = crypto.randomBytes(16).toString('hex');
+    return { nombre, sal, hash: crypto.scryptSync(clave, sal, 32).toString('hex') };
+  };
+  fs.writeFileSync(path.join(datos, 'usuarios.json'), JSON.stringify([vieja('Ana', 'clave de ana 123'), vieja('Beto', 'clave de beto 456')]));
+  const cuentas = abrirCuentas(datos);
+
+  assert.equal(cuentas.hayClaveDelEquipo(), false);
+  assert.equal((await cuentas.ingresar('Ana', 'clave de ana 123')).nombre, 'Ana');
+  assert.equal(await cuentas.ingresar('Ana', 'clave de beto 456'), null);
+  await assert.rejects(cuentas.agregar('Cami'), /Primero tiene que haber una clave del equipo/);
+  const sesionAna = (await cuentas.ingresar('Ana', 'clave de ana 123')).sesion;
+  const sesionBeto = (await cuentas.ingresar('Beto', 'clave de beto 456')).sesion;
+  assert.equal(cuentas.abrirSesion(sesionAna)?.usuario, 'Ana');
+
+  const { sesion } = await cuentas.ponerClaveDelEquipo('la clave de todos', 'Ana');
+  assert.equal(cuentas.hayClaveDelEquipo(), true);
+  assert.equal(cuentas.abrirSesion(sesionAna), null, 'la sesión de antes sigue valiendo');
+  assert.equal(cuentas.abrirSesion(sesionBeto), null);
+  assert.equal(cuentas.abrirSesion(sesion.sesion)?.usuario, 'Ana');
+  assert.equal(await cuentas.ingresar('Ana', 'clave de ana 123'), null, 'la clave propia de antes sigue entrando');
+  assert.equal((await cuentas.ingresar('Beto', 'la clave de todos')).nombre, 'Beto');
+  assert.deepEqual(JSON.parse(fs.readFileSync(cuentas.archivo, 'utf8')).flatMap((u) => [u.hash, u.sal]), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual(await cuentas.agregar('Cami', 'Ana'), { nombre: 'Cami' });
+  assert.equal((await cuentas.ingresar('Cami', 'la clave de todos')).nombre, 'Cami');
 });
 
 test('límites: intentos, direcciones inventadas y cupo de conexiones', () => {
@@ -267,8 +332,9 @@ const puertoAlAzar = () => 20000 + Math.floor(Math.random() * 20000);
 async function montar(t, ...nombres) {
   const datos = carpetaTemporal();
   const cuentas = abrirCuentas(datos);
-  const claves = {};
-  for (const nombre of nombres) claves[nombre] = (await cuentas.agregar(nombre)).clave;
+  let claveDelEquipo;
+  for (const nombre of nombres) claveDelEquipo = (await cuentas.agregar(nombre)).clave ?? claveDelEquipo;
+  const claves = Object.fromEntries(nombres.map((nombre) => [nombre, claveDelEquipo]));
   const puerto = puertoAlAzar();
   const mundo = { datos, puerto, cuentas, claves, servidor: await prender(datos, puerto), abiertos: [] };
   mundo.entrar = async (nombre) => {
@@ -509,29 +575,26 @@ test('adjuntos: solo con cuenta, y nunca se ejecutan', { timeout: 30_000 }, asyn
   assert.equal((await llamar(puerto, `/adjuntos/${archivo}`, { galleta })).status, 401);
 });
 
-test('cambiar la propia clave', { timeout: 40_000 }, async (t) => {
-  const mundo = await montar(t, 'Ana');
+test('cambiar la clave del equipo por la red', { timeout: 40_000 }, async (t) => {
+  const mundo = await montar(t, 'Ana', 'Beto');
   const { puerto, claves } = mundo;
   const { sesion } = await mundo.entrar('Ana');
-  const cambiar = (actual, nueva, quien = sesion) =>
-    llamar(puerto, '/clave', { sesion: quien, method: 'POST', body: JSON.stringify({ actual, nueva }) });
+  const { sesion: deBeto } = await mundo.entrar('Beto');
+  const cambiar = (nueva, quien = sesion) =>
+    llamar(puerto, '/clave', { sesion: quien, method: 'POST', body: JSON.stringify({ nueva }) });
 
-  assert.equal((await cambiar(claves.Ana, 'una clave bien larga', null)).status, 401);
-  assert.equal((await cambiar(claves.Ana, 'corta')).status, 400);
-  assert.equal((await cambiar('no es', 'una clave bien larga')).status, 403);
-  const bien = await cambiar(claves.Ana, 'una clave bien larga');
+  assert.equal((await cambiar('una clave bien larga', null)).status, 401);
+  assert.equal((await cambiar('corta')).status, 400);
+  assert.equal((await llamar(puerto, '/clave', { sesion, method: 'POST', body: '{}' })).status, 400);
+  const bien = await cambiar('una clave bien larga');
   assert.equal(bien.status, 200);
   const nueva = (await bien.json()).sesion;
 
   assert.equal((await llamar(puerto, '/plugins', { sesion })).status, 401, 'la sesión vieja sigue valiendo');
+  assert.equal((await llamar(puerto, '/plugins', { sesion: deBeto })).status, 401, 'la de otra persona sigue valiendo');
   assert.equal((await llamar(puerto, '/plugins', { sesion: nueva })).status, 200);
   assert.equal((await pedirIngreso(puerto, 'Ana', claves.Ana)).status, 401);
-  assert.equal((await pedirIngreso(puerto, 'Ana', 'una clave bien larga')).status, 200);
-
-  // También acá hay freno de intentos.
-  let ultimo;
-  for (let i = 0; i < 9; i++) ultimo = (await cambiar('no es', 'otra clave bien larga', nueva)).status;
-  assert.equal(ultimo, 429);
+  assert.equal((await pedirIngreso(puerto, 'Beto', 'una clave bien larga')).status, 200);
 });
 
 test('historial y plugins por la red', { timeout: 30_000 }, async (t) => {
@@ -562,12 +625,40 @@ test('historial y plugins por la red', { timeout: 30_000 }, async (t) => {
   assert.equal((await llamar(puerto, '/plugins/..%2fsecreto.txt', { sesion })).status, 404);
 });
 
-test('el equipo se ve solo con sesión', { timeout: 30_000 }, async (t) => {
+test('cualquiera que entró puede sumar y quitar gente', { timeout: 40_000 }, async (t) => {
   const mundo = await montar(t, 'Ana', 'Beto');
+  const { puerto, claves } = mundo;
   const { sesion } = await mundo.entrar('Ana');
-  assert.equal((await llamar(mundo.puerto, '/equipo')).status, 401);
-  assert.deepEqual((await (await llamar(mundo.puerto, '/equipo', { sesion })).json()).sort(), ['Ana', 'Beto']);
-  assert.equal((await llamar(mundo.puerto, '/equipo', { sesion, method: 'POST' })).status, 404);
+  const llamarEquipo = (ruta, cuerpo, quien = sesion) =>
+    llamar(puerto, ruta, { sesion: quien, method: 'POST', body: JSON.stringify(cuerpo) });
+
+  assert.equal((await llamar(puerto, '/equipo')).status, 401);
+  assert.equal((await llamar(puerto, '/equipo/estado')).status, 401);
+  assert.deepEqual((await (await llamar(puerto, '/equipo', { sesion })).json()).sort(), ['Ana', 'Beto']);
+  assert.deepEqual(await (await llamar(puerto, '/equipo/estado', { sesion })).json(), { claveDelEquipo: true });
+
+  // Sumar: sin sesión no se puede, el nombre tiene que valer, y no se repite.
+  assert.equal((await llamarEquipo('/equipo', { nombre: 'Cami' }, null)).status, 401);
+  assert.equal((await llamarEquipo('/equipo', {})).status, 400);
+  assert.equal((await llamarEquipo('/equipo', { nombre: 'a/b' })).status, 400);
+  assert.equal((await llamarEquipo('/equipo', { nombre: 'beto' })).status, 400);
+  const sumada = await llamarEquipo('/equipo', { nombre: 'Cami' });
+  assert.equal(sumada.status, 200);
+  assert.deepEqual((await sumada.json()).sort(), ['Ana', 'Beto', 'Cami']);
+  // Cami ya entra con la clave de todos.
+  const cami = await pedirIngreso(puerto, 'Cami', claves.Ana);
+  assert.equal(cami.status, 200);
+  const { sesion: deCami } = await cami.json();
+
+  // Quien entró puede quitar a otra persona (y esa deja de entrar al instante), pero no a sí misma.
+  assert.equal((await llamarEquipo('/equipo/quitar', { nombre: 'Ana' })).status, 400);
+  assert.equal((await llamarEquipo('/equipo/quitar', { nombre: 'Nadie' })).status, 404);
+  assert.equal((await llamarEquipo('/equipo/quitar', { nombre: 'Cami' }, null)).status, 401);
+  const quitada = await llamarEquipo('/equipo/quitar', { nombre: 'cami' });
+  assert.equal(quitada.status, 200);
+  assert.deepEqual((await quitada.json()).sort(), ['Ana', 'Beto']);
+  assert.equal((await llamar(puerto, '/equipo', { sesion: deCami })).status, 401);
+  assert.equal((await pedirIngreso(puerto, 'Cami', claves.Ana)).status, 401);
 });
 
 test('una tarea que mueve otra persona llega a todos y queda en el .md', { timeout: 30_000 }, async (t) => {

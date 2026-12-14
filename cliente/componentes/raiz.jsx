@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import { cerrarLateral } from '../acciones.js';
 import { estado } from '../estado.js';
 import { Centro } from './centro.jsx';
-import { Avisos, DialogoClave, DialogoGrafo, DialogoHistorial, DialogoRuta } from './dialogos.jsx';
+import { Avisos, DialogoEquipo, DialogoGrafo, DialogoHistorial, DialogoRuta } from './dialogos.jsx';
 import { Ingreso } from './ingreso.jsx';
 import { Lateral } from './lateral.jsx';
 import { DialogoProyectoNuevo } from './proyecto-nuevo.jsx';
@@ -40,7 +40,7 @@ export function Raiz() {
         )}
       </div>
       <DialogoRuta />
-      <DialogoClave />
+      <DialogoEquipo />
       <DialogoHistorial />
       <DialogoTablero />
       <DialogoProyectos />

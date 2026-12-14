@@ -549,7 +549,8 @@ function prepararPedidos() {
   });
 
   ofrecer('agregar', async (nombre) => sinPersonas().agregar(texto(nombre)));
-  ofrecer('clave-nueva', async (nombre) => sinPersonas().nuevaClave(texto(nombre)));
+  // La clave es una sola para todo el equipo: cambiarla cierra las sesiones de todos.
+  ofrecer('clave-nueva', async () => ({ clave: (await sinPersonas().ponerClaveDelEquipo()).clave }));
 
   ofrecer('quitar', async (nombre) => {
     const personas = sinPersonas();

@@ -1,4 +1,4 @@
-// La pantalla de entrada: usuario y clave. La clave se usa una vez y no se guarda.
+// La pantalla de entrada: tu nombre y la clave del equipo. La clave se usa una vez y no se guarda.
 import { useEffect, useRef } from 'preact/hooks';
 import { estado } from '../estado.js';
 import { enviarIngreso } from '../sesion.js';
@@ -22,10 +22,10 @@ export function Ingreso() {
         <img src="icono.svg" alt="" width="56" height="56" />
         <h1>Colmena</h1>
         <p>Las notas del equipo, escritas entre todos.</p>
-        <label>Tu usuario
+        <label>Tu nombre
           <input name="usuario" required maxlength="30" autocomplete="username" autocapitalize="off" />
         </label>
-        <label>Tu clave
+        <label>Clave del equipo
           <input name="clave" type="password" required maxlength="100" autocomplete="current-password" />
         </label>
         <label class="casilla"><input name="recordar" type="checkbox" defaultChecked /> Recordarme en esta PC</label>

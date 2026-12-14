@@ -34,7 +34,7 @@ export const limitarAncho = (px) => {
   return Math.min(ANCHO_LATERAL.max, Math.max(ANCHO_LATERAL.min, Math.round(n)));
 };
 
-export const DIALOGOS = ['tablero', 'proyectos', 'proyectoNuevo', 'historial', 'grafo', 'clave', 'ruta'];
+export const DIALOGOS = ['tablero', 'proyectos', 'proyectoNuevo', 'historial', 'grafo', 'equipo', 'ruta'];
 
 export function crearEstado() {
   const version = signal(0);

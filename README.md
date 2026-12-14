@@ -8,7 +8,7 @@ Notas en Markdown para equipos, escritas entre todos al mismo tiempo. Como Obsid
 - Historial de cada nota, para volver a una versión anterior
 - Tareas con estado, responsable y fecha, y un tablero por estado donde se arrastran
 - Casillas de tareas, búsqueda, papelera, modo claro y oscuro
-- Una cuenta por persona
+- Un nombre por persona y una clave del equipo, la misma para todos
 - Se instala como app y admite plugins
 - App de escritorio para Mac y Windows, con el servidor adentro: no hace falta instalar Node
 - Si se corta la conexión con la app abierta, seguís escribiendo y después se sincroniza
@@ -24,20 +24,30 @@ Hace falta [Node.js](https://nodejs.org) 22 o más nuevo, solo en la computadora
 | Mac / Linux | `sh iniciar.sh` en una terminal |
 | Cualquiera | `npm install` y después `npm start` |
 
-La primera vez te pregunta tu nombre, crea tu cuenta y muestra tu clave. En la misma red, tus compañeros entran con la dirección que aparece en "Desde tu misma red", cada uno con su cuenta.
+La primera vez te pregunta tu nombre, te suma al equipo y muestra la clave del equipo. En la misma red, tus compañeros entran con la dirección que aparece en "Desde tu misma red", cada uno con su nombre y esa misma clave.
 
 ## Cuentas
 
+Todos entran con su **nombre** y la **clave del equipo**, que es la misma para todos. Cualquiera que ya entró puede sumar y quitar gente y cambiar la clave desde el botón **Equipo**, abajo a la izquierda:
+
+- **Sumar** a alguien es escribir su nombre: desde ese momento entra con esa clave.
+- **Quitar** le saca el acceso en el momento (pide confirmar; nadie se quita a sí mismo, para eso está **Salir**).
+- **Cambiar la clave** (10 caracteres o más) cierra las sesiones de todos menos la de quien la cambia: los demás vuelven a entrar con la nueva.
+
+También se puede por la terminal:
+
 ```
-npm run usuario -- agregar Sofi    crea la cuenta y muestra la clave
-npm run usuario -- clave Sofi      le da una clave nueva
-npm run usuario -- quitar Sofi     le saca el acceso en el momento
+npm run usuario -- agregar Sofi          la suma al equipo
+npm run usuario -- quitar Sofi           le saca el acceso en el momento
 npm run usuario -- lista
+npm run usuario -- clave-equipo [clave]  pone la clave de todos (sin clave, inventa una)
 ```
 
 En el servidor es igual, con `sudo sh desplegar/usuario.sh` en lugar de `npm run usuario --`.
 
-Cada uno puede elegir su clave con el botón **Clave**, abajo a la izquierda (10 caracteres o más). Al cambiarla se cierran sus sesiones en otros equipos.
+Si venís de una versión anterior, cada cuenta sigue entrando con su clave de antes hasta que alguien ponga la clave del equipo (botón **Equipo** o `clave-equipo`): desde ahí entran todos con la misma. Mientras tanto no se puede sumar gente.
+
+Es un modelo simple, pensado para un equipo chico y de confianza: no hay forma de saber quién tiene la clave más que el nombre con el que entra, y cualquiera puede quitar a cualquiera. Si la clave se filtra, cambiala.
 
 ## Instalarla como app
 
@@ -58,8 +68,8 @@ Es un instalador común: `.dmg` en Mac y `.exe` en Windows. Trae todo adentro, a
 
 La primera vez, elegís un modo:
 
-- **Armar el espacio de mi equipo.** Esa computadora lleva el servidor adentro y guarda las notas. Creás tu cuenta y listo. En **Archivo › Equipo y conexión** ves la dirección para tus compañeros y sumás personas.
-- **Unirme al espacio de mi equipo.** Te conectás al servidor de otra computadora con su dirección, por ejemplo `192.168.1.23:3000`, y entrás con tu cuenta.
+- **Armar el espacio de mi equipo.** Esa computadora lleva el servidor adentro y guarda las notas. Ponés tu nombre y recibís la clave del equipo. En **Archivo › Equipo y conexión** ves la dirección para tus compañeros y sumás personas.
+- **Unirme al espacio de mi equipo.** Te conectás al servidor de otra computadora con su dirección, por ejemplo `192.168.1.23:3000`, y entrás con tu nombre y la clave del equipo.
 
 Tienen que estar en la misma red (la misma wifi), y la computadora que hace de servidor tiene que estar prendida con Colmena abierta. Si alguien la cierra ahí, los demás se quedan sin conexión: la app avisa antes de cerrarse. Para algo que ande siempre, usá un servidor en un VPS (más abajo) y que todos se conecten a su dirección con el modo "Unirme".
 
@@ -278,7 +288,7 @@ scp -r ~/Downloads/colmena/datos root@IP:/tmp/datos
 
 Y después, en el servidor, `mv /tmp/datos /opt/colmena/`.
 
-**4. En el servidor**, instalá y creá las cuentas:
+**4. En el servidor**, instalá y sumá a la primera persona (el comando muestra la clave del equipo, una sola vez):
 
 ```
 cd /opt/colmena
@@ -313,13 +323,13 @@ git push -u origin main
 4. Para publicar una versión: cambiá `version` en `package.json` (y en `escritorio/package.json`) y subí el cambio a `main`:
 
 ```
-git commit -am "Versión 0.6.3"
+git commit -am "Versión 0.7.0"
 git push origin main
 ```
 
 En cada subida a `main` GitHub corre las pruebas. Si esa versión todavía no tiene su Release, arma los instaladores y lo crea solo (la etiqueta `vX.Y.Z` sale del `package.json`). Si ya lo tiene, no arma nada. Así que subir una versión nueva es publicar, y cualquier otro cambio solo se prueba. Los cambios que son solo de archivos `.md` ni siquiera corren.
 
-Hay otras dos formas, con el mismo resultado: subir una etiqueta (`git tag v0.6.3` y `git push origin v0.6.3`), o el botón, en **Actions › Instaladores de escritorio › Run workflow** tildando **Publicar en Releases**. Sin tildar, arma los instaladores para bajarlos de la corrida, sin publicar nada.
+Hay otras dos formas, con el mismo resultado: subir una etiqueta (`git tag v0.7.0` y `git push origin v0.7.0`), o el botón, en **Actions › Instaladores de escritorio › Run workflow** tildando **Publicar en Releases**. Sin tildar, arma los instaladores para bajarlos de la corrida, sin publicar nada.
 
 GitHub los arma y los deja en **Releases**, listos para que tus compañeros los bajen. Si el repositorio es privado, ellos necesitan acceso a él; en uno público alcanza con el enlace.
 
@@ -390,7 +400,8 @@ En la carpeta `datos/`:
 | `adjuntos/` | Imágenes y archivos |
 | `historial/` | Versiones anteriores de cada nota |
 | `plugins/` | Tus plugins |
-| `usuarios.json` | Cuentas. Las claves no se guardan, solo su cifrado |
+| `usuarios.json` | Quiénes pueden entrar |
+| `clave-equipo.json` | La clave del equipo. No se guarda en claro, solo su cifrado |
 | `secreto.txt` | Firma las sesiones. Borrarlo cierra la sesión de todos |
 
 `datos/` está en `.gitignore`: al publicar el código **no se suben sus notas ni sus cuentas**.
@@ -399,9 +410,9 @@ En la carpeta `datos/`:
 
 - Después de 8 intentos fallidos, esa dirección espera hasta 15 minutos.
 - "Salir" borra la copia del navegador solo si el servidor confirma que ya guardó todo en su disco.
-- La clave no se guarda en el navegador; la sesión dura 30 días.
-- Quitar a alguien lo desconecta al momento, pero lo que ya había sincronizado puede seguir en su equipo.
-- No hay permisos: toda cuenta puede leer, editar y borrar todo.
+- La clave no se guarda en el navegador; la sesión dura 30 días. Todos comparten una sola clave: cuidala, y si se filtra, cambiala desde el botón **Equipo**.
+- Quitar a alguien lo desconecta al momento, pero lo que ya había sincronizado puede seguir en su equipo. Si la clave del equipo ya la conocía, cambiala también.
+- No hay permisos: toda cuenta puede leer, editar y borrar todo, sumar gente y quitarla.
 - Los plugins solo los puede instalar quien tiene acceso a los archivos del servidor.
 - Por `http://` en la red local, claves y notas viajan sin cifrar. Para internet usá `https://` (el despliegue de arriba ya lo hace).
 

@@ -35,6 +35,9 @@ mkdir -p datos/adjuntos
 if [ -n "$ANTES" ] && [ -f "$ANTES/usuarios.json" ]; then
   cp "$ANTES/usuarios.json" datos/
   [ ! -f "$ANTES/secreto.txt" ] || cp "$ANTES/secreto.txt" datos/
+  # La clave del equipo va con las cuentas: si no, entrarían con la clave del respaldo.
+  rm -f datos/clave-equipo.json
+  [ ! -f "$ANTES/clave-equipo.json" ] || cp "$ANTES/clave-equipo.json" datos/
   CUENTAS="Quedaron las cuentas que ya había en el servidor, no las del respaldo."
 else
   rm -f datos/secreto.txt # así se cierran las sesiones viejas

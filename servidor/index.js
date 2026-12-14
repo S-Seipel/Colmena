@@ -174,7 +174,7 @@ const servidor = new Server({
 servidor.httpServer.headersTimeout = 10_000;
 servidor.httpServer.requestTimeout = 5 * 60_000; // subir un adjunto con mala conexión tarda
 
-// Al quitar a alguien (o cambiarle la clave) se lo desconecta en el momento;
+// Al quitar a alguien (o cambiar la clave del equipo) se lo desconecta en el momento;
 // las sesiones que vencen, en menos de un minuto.
 function cortarSinAcceso() {
   for (const documento of servidor.hocuspocus.documents.values()) {
@@ -186,6 +186,7 @@ function cortarSinAcceso() {
   }
 }
 fs.watchFile(cuentas.archivo, { interval: 1000 }, cortarSinAcceso);
+fs.watchFile(cuentas.archivoClave, { interval: 1000 }, cortarSinAcceso);
 setInterval(cortarSinAcceso, 60_000).unref();
 
 // Si falló una escritura, se reintenta aunque nadie esté escribiendo.
@@ -236,7 +237,7 @@ if (!cuentas.lista().length) {
     consola.on('SIGINT', () => process.kill(process.pid, 'SIGINT'));
     try {
       const { nombre, clave } = await cuentas.agregar(await consola.question('¿Cómo te llamás? Creo tu cuenta: '));
-      console.log(`\n  Usuario: ${nombre}\n  Clave:   ${clave}\n\nAnotala: no se puede volver a ver. Para sumar compañeros, en otra terminal:\n  npm run usuario -- agregar SuNombre\n`);
+      console.log(`\n  Usuario: ${nombre}\n  Clave:   ${clave}\n\nEs la clave de todo el equipo: anotala, no se puede volver a ver. Cada compañero entra con su nombre y esa misma clave.\nPara sumarlos, en otra terminal:\n  npm run usuario -- agregar SuNombre\n`);
     } catch (error) {
       console.log(`${error.message}\nProbá en otra terminal: ${comando}`);
     }

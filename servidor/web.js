@@ -2,8 +2,9 @@
 //
 //   POST /entrar            usuario y clave -> sesión
 //   POST /sesion, /salir    ponen y sacan la galleta que deja ver adjuntos y plugins
-//   POST /clave             cambiar la propia clave
-//   GET  /equipo            los nombres de las cuentas (para asignar tareas)
+//   POST /clave             poner la clave del equipo (todos entran con la misma)
+//   GET  /equipo            los nombres de quienes pueden entrar;  POST suma a alguien
+//   POST /equipo/quitar     le saca el acceso;  GET /equipo/estado  si ya hay clave del equipo
 //   POST /adjuntos          subir un archivo;  GET /adjuntos/<archivo>
 //   GET  /historial/<nota>  versiones;  GET .../<momento>;  POST guarda una ahora
 //   GET  /plugins           lista;  GET /plugins/<nombre>.js
@@ -170,7 +171,7 @@ export function crearWeb({ publico, id, cuentas, adjuntos, historial, carpetaPlu
     if (ruta === '/entrar' && metodo === 'POST') {
       const { usuario, clave } = await leerCuerpo(request);
       if (typeof usuario !== 'string' || typeof clave !== 'string') throw new Rechazo(400, 'Faltan datos.');
-      return conFreno(request, response, [401, 'El usuario o la clave no son correctos.'],
+      return conFreno(request, response, [401, 'El nombre o la clave no son correctos.'],
         () => cuentas.ingresar(usuario, clave));
     }
 
@@ -186,14 +187,34 @@ export function crearWeb({ publico, id, cuentas, adjuntos, historial, carpetaPlu
     }
     if (ruta === '/salir' && metodo === 'POST') return responderVacio(response, ponerGalleta(request, '', 0));
 
+    // Cualquiera que ya entró puede cambiar la clave del equipo, sumar gente y quitarla.
+    // Cambiar la clave cierra las sesiones de todos menos la de quien la cambia.
     if (ruta === '/clave' && metodo === 'POST') {
-      const { actual, nueva } = await leerCuerpo(request);
-      if (typeof actual !== 'string' || typeof nueva !== 'string') throw new Rechazo(400, 'Faltan datos.');
-      return conFreno(request, response, [403, 'La clave actual no es correcta.'],
-        () => cuentas.cambiarClave(yo.usuario, actual, nueva));
+      const { nueva } = await leerCuerpo(request);
+      if (typeof nueva !== 'string') throw new Rechazo(400, 'Faltan datos.');
+      const { sesion } = await cuentas.ponerClaveDelEquipo(nueva, yo.usuario);
+      console.log(`${yo.usuario} cambió la clave del equipo`);
+      return responderJson(response, 200, sesion);
     }
 
     if (ruta === '/equipo' && lee) return responderJson(response, 200, cuentas.lista());
+    if (ruta === '/equipo/estado' && lee) {
+      return responderJson(response, 200, { claveDelEquipo: cuentas.hayClaveDelEquipo() });
+    }
+    if (ruta === '/equipo' && metodo === 'POST') {
+      const { nombre } = await leerCuerpo(request);
+      if (typeof nombre !== 'string') throw new Rechazo(400, 'Faltan datos.');
+      const suma = await cuentas.agregar(nombre, yo.usuario);
+      console.log(`${yo.usuario} sumó a ${suma.nombre}`);
+      return responderJson(response, 200, cuentas.lista());
+    }
+    if (ruta === '/equipo/quitar' && metodo === 'POST') {
+      const { nombre } = await leerCuerpo(request);
+      if (typeof nombre !== 'string') throw new Rechazo(400, 'Faltan datos.');
+      const quitada = cuentas.quitar(nombre, yo.usuario);
+      console.log(`${yo.usuario} quitó a ${quitada}`);
+      return responderJson(response, 200, cuentas.lista());
+    }
 
     if (ruta === '/adjuntos' && metodo === 'POST') {
       if (Number(request.headers['content-length']) > adjuntos.maximo) {

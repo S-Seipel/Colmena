@@ -177,7 +177,7 @@ export function Lateral() {
         <div class="yo">
           <Celda usuario={{ name: nombre, color: estado.miColor.value }} id="mi-celda" />
           <span id="mi-nombre">{nombre}</span>
-          <button id="mi-clave" class="texto" title="Cambiar tu clave" onClick={() => { estado.abiertos.clave.value = true; }}>Clave</button>
+          <button id="mi-equipo" class="texto" title="Quiénes entran y la clave del equipo" onClick={() => { estado.abiertos.equipo.value = true; }}>Equipo</button>
           <button id="salir" class="texto" disabled={saliendo} onClick={() => { setSaliendo(true); salir(); }}>Salir</button>
         </div>
         <Estado />

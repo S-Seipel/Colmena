@@ -20,6 +20,7 @@
     <p>Funciona mientras esta computadora esté prendida y con Colmena abierta.</p>
 
     <h2>Personas con acceso</h2>
+    <p>Todos entran con su nombre y la misma clave del equipo. En Colmena, el botón <strong>Equipo</strong> también deja sumar y quitar gente.</p>
     <ul class="lista" id="personas"></ul>
     <form class="alta" id="form-alta" autocomplete="off">
       <div>
@@ -29,11 +30,14 @@
       <button class="principal" type="submit">Agregar</button>
     </form>
     <p class="error" id="error-personas" role="alert"></p>
+    <h2>Clave del equipo</h2>
+    <p>Es la que usan todos para entrar. Si la cambiás, se cierran las sesiones de todos y tienen que entrar de nuevo con la nueva.</p>
+    <div class="acciones"><button class="secundario" id="cambiar-clave">Inventar una clave nueva</button></div>
     <div class="aviso" id="resultado" hidden>
       <p><strong id="resultado-usuario"></strong></p>
       <p>Clave: <code id="resultado-clave"></code></p>
       <div class="acciones"><button class="secundario" id="copiar-resultado">Copiar la clave</button></div>
-      <p>Pasásela en privado. <strong>No se puede volver a ver.</strong></p>
+      <p>Pasásela a todos en privado. <strong>No se puede volver a ver.</strong></p>
     </div>
     <p class="listo" id="copiada" role="status"></p>
 

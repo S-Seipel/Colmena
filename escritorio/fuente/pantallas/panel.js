@@ -13,8 +13,8 @@ async function copiar(valor, aviso) {
   $('copiada').textContent = aviso;
 }
 
-function mostrarResultado({ nombre, clave }) {
-  $('resultado-usuario').textContent = `Usuario: ${nombre}`;
+function mostrarResultado({ clave }) {
+  $('resultado-usuario').textContent = 'Nueva clave del equipo';
   $('resultado-clave').textContent = clave;
   $('resultado').hidden = false;
   $('copiada').textContent = '';
@@ -43,7 +43,6 @@ async function dibujar() {
         'li',
         { className: 'fila' },
         elemento('span', { textContent: nombre }),
-        boton('Clave nueva', () => pedir(window.escritorio.claveNueva(nombre))),
         boton('Quitar', async () => {
           $('error-personas').textContent = '';
           const respuesta = await window.escritorio.quitar(nombre);
@@ -71,6 +70,7 @@ $('form-alta').addEventListener('submit', async (evento) => {
   await pedir(window.escritorio.agregar(nombre));
   $('nuevo').value = '';
 });
+$('cambiar-clave').addEventListener('click', () => pedir(window.escritorio.claveNueva()));
 $('copiar-resultado').addEventListener('click', () => copiar($('resultado-clave').textContent, 'Clave copiada.'));
 $('abrir-carpeta').addEventListener('click', async () => {
   const respuesta = await window.escritorio.abrirCarpeta();

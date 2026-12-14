@@ -246,7 +246,14 @@ dialog code { font-family: var(--mono); font-size: 0.9em; }
 .botones { display: flex; flex-direction: row-reverse; gap: 0.6rem; }
 
 dialog label { display: grid; gap: 0.25rem; margin-bottom: 0.7rem; }
-#error-clave { color: var(--error); min-height: 1.3em; margin: 0.3rem 0; }
+#error-clave, #error-equipo { color: var(--error); min-height: 1.3em; margin: 0.3rem 0; }
+dialog h3 { margin: 1.2rem 0 0.3rem; font-size: 1rem; }
+#lista-equipo { list-style: none; margin: 0 0 0.8rem; padding: 0; max-height: 14rem; overflow-y: auto; border-block: 1px solid var(--linea); }
+#lista-equipo li { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.3rem 0.2rem; }
+#lista-equipo li + li { border-top: 1px solid var(--linea); }
+#lista-equipo .quitar-persona { color: var(--error); }
+.sumar { display: flex; gap: 0.5rem; }
+.sumar input { flex: 1; min-width: 0; }
 
 /* Historial y grafo ocupan casi toda la pantalla */
 dialog.grande { width: min(60rem, calc(100% - 1.5rem)); height: min(42rem, calc(100% - 1.5rem)); max-height: none; max-width: none; padding: 0; overflow: hidden; }

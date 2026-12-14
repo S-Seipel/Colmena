@@ -173,13 +173,14 @@ function actualizarConexion() {
   }
 }
 
-export async function cambiarClave({ actual, nueva }) {
+/** Pone la clave del equipo. Las sesiones de los demás se cierran; la de quien la cambia sigue. */
+export async function cambiarClaveDelEquipo(nueva) {
   cambiandoClave = true;
   try {
-    const sesion = await pedir('clave', { metodo: 'POST', json: { actual, nueva } });
+    const sesion = await pedir('clave', { metodo: 'POST', json: { nueva } });
     const donde = sesionGuardada()?.donde ?? 'sessionStorage';
     anotar('colmena-sesion', JSON.stringify(sesion), donde);
-    anotar('colmena-listo', 'Tu clave se cambió.', 'sessionStorage');
+    anotar('colmena-listo', 'Cambiaste la clave del equipo. Los demás tienen que entrar con la nueva.', 'sessionStorage');
     location.reload();
   } catch (fallo) {
     cambiandoClave = false;
